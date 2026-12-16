@@ -152,18 +152,27 @@ export function landFillCandidates(
 export function landPlanAllowed(
   deck: DeckCard[],
   identity: string[],
-  excludeGameChangers: boolean,
-  limitGameChangers: boolean,
-  powerTarget?: PowerTarget,
+  {
+    excludeGameChangers,
+    limitGameChangers,
+    powerTarget,
+    comboLinks,
+  }: Partial<
+    Pick<
+      StartingDeckInput,
+      'excludeGameChangers' | 'limitGameChangers' | 'powerTarget' | 'comboLinks'
+    >
+  >,
 ) {
   const base = [...deck]
   return (card: Card, picked: Card[]) => {
     const planned = [...base, ...picked.map(toDeckCardFromRecommendation)]
+    if (completesPair(card, planned, powerTarget, comboLinks)) return false
     return !recommendationDataError(
       toDeckCardFromRecommendation(card),
       planned,
       identity,
-      excludeGameChangers || (limitGameChangers && gameChangersAtLimit(planned)),
+      Boolean(excludeGameChangers || (limitGameChangers && gameChangersAtLimit(planned))),
       powerTarget,
     )
   }
@@ -296,13 +305,7 @@ export function planStartingDeck(input: StartingDeckInput, basics: DeckCard[]): 
     candidates: pool.filter((card) => isLandCard(card) && !taken.has(card.name)),
     remainingBudget: remaining,
     basicPrice,
-    allowed: landPlanAllowed(
-      deck,
-      identity,
-      input.excludeGameChangers,
-      input.limitGameChangers,
-      input.powerTarget,
-    ),
+    allowed: landPlanAllowed(deck, identity, input),
   })
   for (const { card } of lands.picks) if (fits(card)) take(card)
 

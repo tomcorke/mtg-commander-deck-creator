@@ -856,6 +856,8 @@ function applyAddBasics(
   const deck = [...state.deck]
   // Planned nonbasics pass the same checks as a manual Add, each against the deck as it grows.
   for (const card of action.nonbasics ?? []) {
+    if (completesPair(card, deck, state.powerTarget, state.comboLinks))
+      return invalid(state, card.name + ' would complete a two-card combo.')
     const added = toDeckCardFromRecommendation(card)
     const error = recommendationDataError(
       added,
@@ -966,6 +968,8 @@ function applyDoctorApply(
       (card) => !action.additions.some((add) => add.name === card.name),
     )
     for (const card of action.additions) {
+      if (completesPair(card, planned, state.powerTarget, state.comboLinks))
+        return invalid(state, card.name + ' would complete a two-card combo.')
       const error = recommendationDataError(
         card,
         [],

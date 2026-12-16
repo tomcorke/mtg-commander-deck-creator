@@ -10,7 +10,7 @@ import { builderPoolKey } from './builder-settings.ts'
 import { toCard, toDeckCard, type Card, type ScryfallCard } from './card-model.ts'
 import { cardConstructionError } from './commander-construction.ts'
 import { analyseDeck, rolesForCard } from '../deck-analysis.ts'
-import { bulkAddStatus, bulkAddedNames, startingDeckSummary } from './bulk-add.ts'
+import { landPlanAllowed, bulkAddStatus, bulkAddedNames, startingDeckSummary } from './bulk-add.ts'
 import { deckPriceTotal } from './deck-price.ts'
 import { gameChangerLimit } from './play-style.ts'
 
@@ -557,5 +557,31 @@ test('Clash avoids automatically completing a loop, including one with the comma
     assert.equal(result.error, undefined)
     assert(!names(result.state.deck).includes('Rock 0'))
     assert(names(result.state.deck).includes('Rock 1'))
+  }
+})
+
+test('land planning, land confirmation and Doctor account for earlier pieces in the same plan', () => {
+  const one = land('First'),
+    two = land('Second')
+  const comboLinks = [{ id: 'pair', cards: [one.name, two.name], wins: true }]
+  const allowed = landPlanAllowed([commander], ['G'], { powerTarget: 'upgraded', comboLinks })
+  assert(allowed(one, []))
+  assert(!allowed(two, [one]))
+  assert(landPlanAllowed([commander], ['G'], { powerTarget: 'high', comboLinks })(two, [one]))
+  const deck = [commander, toDeckCard(scryfall('A')), toDeckCard(scryfall('B'))]
+  const state = builder({ deck, powerTarget: 'upgraded', comboLinks })
+  for (const action of [
+    { type: 'addBasics', cards: [], nonbasics: [one, two] },
+    {
+      type: 'doctorApply',
+      cuts: deck.slice(1).map((cutCard, i) => ({ cutCard, cutIndex: i + 1 })),
+      additions: [one, two],
+      id: 'pair',
+      moveCutToSideboard: false,
+    },
+  ] satisfies BuilderAction[]) {
+    const result = apply(state, action)
+    assert.match(result.error ?? '', /two-card combo/)
+    assert.equal(result.state, state)
   }
 })

@@ -202,13 +202,12 @@ export function buildLandPlan(deps: BuilderDataDeps) {
     ),
     maxPrice: deps.maxPrice,
     remainingBudget: remainingDeckBudget(deps.deckBudget, deck),
-    allowed: landPlanAllowed(
-      deck,
-      identity,
-      Boolean(deps.excludeGameChangers),
-      Boolean(deps.limitGameChangers),
-      input.powerTarget,
-    ),
+    allowed: landPlanAllowed(deck, identity, {
+      excludeGameChangers: deps.excludeGameChangers,
+      limitGameChangers: deps.limitGameChangers,
+      powerTarget: input.powerTarget,
+      comboLinks: deps.comboLinks,
+    }),
   })
 }
 
