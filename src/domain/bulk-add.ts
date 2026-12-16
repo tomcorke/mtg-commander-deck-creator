@@ -19,7 +19,9 @@ import { toDeckCardFromRecommendation, type Card, type DeckCard } from './card-m
 import { recommendationDataError } from './deck-data-status.ts'
 import { cardPrice, exceedsDeckBudget, remainingDeckBudget } from './deck-price.ts'
 import { gameChangersAtLimit } from './play-style.ts'
-import { preconFastMana, isTopThemeFavourite } from './recommendation-scoring.ts'
+import type { ComboLink } from './combo-index.ts'
+import { completesPair, targetError } from './brackets.ts'
+import { isTopThemeFavourite } from './recommendation-scoring.ts'
 import { withinPriceCap } from './recommendation-tuning.ts'
 import type { CollectionMode, DeferredCard, PowerTarget } from './recommendation-types.ts'
 
@@ -44,6 +46,7 @@ export type BulkAddRecord = {
 
 /** Builder fields a starting deck reads. */
 export type StartingDeckInput = {
+  comboLinks?: ComboLink[]
   deck: DeckCard[]
   sideboard: DeckCard[]
   queue: Card[]
@@ -115,7 +118,7 @@ function draftCandidates(input: LandFillCandidateInput) {
       !blocked.has(card.name) &&
       cards.findIndex(({ name }) => name === card.name) === index &&
       withinPriceCap(card, input.maxPrice) &&
-      !(input.powerTarget === 'precon' && preconFastMana.has(card.name)) &&
+      !targetError(card, input.deck, input.powerTarget) &&
       inSets(card) &&
       allowedByOwnership(card, input.ownedCards, input.ownershipMode),
   )
@@ -149,17 +152,28 @@ export function landFillCandidates(
 export function landPlanAllowed(
   deck: DeckCard[],
   identity: string[],
-  excludeGameChangers: boolean,
-  limitGameChangers: boolean,
+  {
+    excludeGameChangers,
+    limitGameChangers,
+    powerTarget,
+    comboLinks,
+  }: Partial<
+    Pick<
+      StartingDeckInput,
+      'excludeGameChangers' | 'limitGameChangers' | 'powerTarget' | 'comboLinks'
+    >
+  >,
 ) {
   const base = [...deck]
   return (card: Card, picked: Card[]) => {
     const planned = [...base, ...picked.map(toDeckCardFromRecommendation)]
+    if (completesPair(card, planned, powerTarget, comboLinks)) return false
     return !recommendationDataError(
       toDeckCardFromRecommendation(card),
       planned,
       identity,
-      excludeGameChangers || (limitGameChangers && gameChangersAtLimit(planned)),
+      Boolean(excludeGameChangers || (limitGameChangers && gameChangersAtLimit(planned))),
+      powerTarget,
     )
   }
 }
@@ -217,6 +231,7 @@ export function planStartingDeck(input: StartingDeckInput, basics: DeckCard[]): 
   const fits = (card: Card) =>
     !(speculativeTheme(card) && speculativePicks >= 3) &&
     !taken.has(card.name) &&
+    !completesPair(card, deck, input.powerTarget, input.comboLinks) &&
     !exceedsDeckBudget(
       card,
       remaining === null ? null : remaining - basicPrice * (99 - deck.length),
@@ -226,6 +241,7 @@ export function planStartingDeck(input: StartingDeckInput, basics: DeckCard[]): 
       deck,
       identity,
       input.excludeGameChangers || (input.limitGameChangers && gameChangersAtLimit(deck)),
+      input.powerTarget,
     )
   const take = (card: Card) => {
     if (speculativeTheme(card)) speculativePicks += 1
@@ -289,7 +305,7 @@ export function planStartingDeck(input: StartingDeckInput, basics: DeckCard[]): 
     candidates: pool.filter((card) => isLandCard(card) && !taken.has(card.name)),
     remainingBudget: remaining,
     basicPrice,
-    allowed: landPlanAllowed(deck, identity, input.excludeGameChangers, input.limitGameChangers),
+    allowed: landPlanAllowed(deck, identity, input),
   })
   for (const { card } of lands.picks) if (fits(card)) take(card)
 

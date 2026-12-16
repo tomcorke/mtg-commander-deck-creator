@@ -10,9 +10,11 @@ import { powerLabels, priorityLabels } from '../../domain/glossary.ts'
 // Art crops of chosen printings that hint at each tier, served by Scryfall (never stored here).
 // Cyclonic Rift is a Game Changer (checked against mtg-knowledge-base, 2026-10-25).
 const presetArt: Record<PlayStyle, { card: string; art: string; tier: number }> = {
-  casual: { card: 'Jumbo Cactuar', art: 'd/b/db01c222-8795-47e9-a789-e7f749a3ee7d', tier: 1 },
-  upgraded: { card: 'Cyclonic Rift', art: 'd/f/dfb7c4b9-f2f4-4d4e-baf2-86551c8150fe', tier: 2 },
-  high: { card: 'Black Lotus', art: 'b/d/bd8fa327-dd41-4737-8f19-2cf5eb1f7cdd', tier: 3 },
+  casual: { card: 'Cultivate', art: 'a/7/a78f5d3f-74d6-4ec1-89c4-e24639d3f4ba', tier: 2 },
+  exhibition: { card: 'Jumbo Cactuar', art: 'd/b/db01c222-8795-47e9-a789-e7f749a3ee7d', tier: 1 },
+  upgraded: { card: 'Cyclonic Rift', art: 'd/f/dfb7c4b9-f2f4-4d4e-baf2-86551c8150fe', tier: 3 },
+  high: { card: 'Mana Vault', art: 'c/1/c1a31d52-a407-4ded-bfca-cc812f11afa0', tier: 4 },
+  unlimited: { card: 'Black Lotus', art: 'b/d/bd8fa327-dd41-4737-8f19-2cf5eb1f7cdd', tier: 5 },
 }
 const artCrop = (path: string) => `https://cards.scryfall.io/art_crop/front/${path}.jpg`
 
@@ -39,8 +41,8 @@ export function PlayStyleStep({
         How do you want to play?
       </h2>
       <p>
-        These presets change recommendation preferences, not deck legality or bracket verification.
-        You can edit them later.
+        Choose a bracket to guide recommendations. Agree on exceptions with your table. You can
+        change these settings later.
       </p>
       <div className="play-style-choices">
         {playStyles.map(({ id, label, summary, description }) => (
@@ -63,20 +65,16 @@ export function PlayStyleStep({
                 <strong>{label}</strong>
                 <span
                   className="play-style-meter"
-                  aria-label={`Power ${presetArt[id].tier} of 3`}
+                  aria-label={`Power ${presetArt[id].tier} of 5`}
                   role="img"
                 >
-                  {[1, 2, 3].map((step) => (
+                  {[1, 2, 3, 4, 5].map((step) => (
                     <i key={step} className={step <= presetArt[id].tier ? 'on' : ''} />
                   ))}
                 </span>
               </span>
               <span className="play-style-summary">{summary}</span>
-              <span className="play-style-chips">
-                {description.split(' · ').map((part) => (
-                  <small key={part}>{part}</small>
-                ))}
-              </span>
+              <small>{description}</small>
             </span>
           </button>
         ))}

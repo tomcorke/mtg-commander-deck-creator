@@ -99,10 +99,10 @@ test('links combos whose pieces are all in the deck or pool, named as the app na
   })
   // Fewer cards first, then popularity; a and g need Reanimate All, f needs Off Colour.
   assert.deepEqual(links, [
-    { id: 'b', cards: ['Altar', 'witness'], wins: false },
-    { id: 'e', cards: ['witness', 'Engine'], wins: false },
-    { id: 'c', cards: ['Leader', 'Altar'], wins: true },
-    { id: 'd', cards: ['Altar', 'Engine'], wins: false },
+    { id: 'b', cards: ['Altar', 'witness'], wins: false, loopOrLock: true },
+    { id: 'e', cards: ['witness', 'Engine'], wins: false, loopOrLock: true },
+    { id: 'c', cards: ['Leader', 'Altar'], wins: true, loopOrLock: false },
+    { id: 'd', cards: ['Altar', 'Engine'], wins: false, loopOrLock: true },
   ])
   assert.deepEqual(
     reachableComboLinks(index, { commanders: [], cards: [leader, card('Altar', 'oracle-altar')] }),

@@ -1,3 +1,4 @@
+import { targets, brackets, guidance } from './brackets.ts'
 import type { OpposingStrategy, PowerTarget, RecommendationStyle } from './recommendation-types.ts'
 
 /**
@@ -25,8 +26,8 @@ export const claimKindLabels: Record<ClaimKind, string> = {
 }
 
 const rules = 'mtg-knowledge-base knowledge/topics/commander/rules.md (checked 2026-10-03)'
-const policy = 'mtg-knowledge-base knowledge/topics/commander/format-policy.md (checked 2026-10-03)'
-const policyCitation = 'Wizards Commander format page, checked 2026-10-03'
+const policy = 'mtg-knowledge-base knowledge/topics/commander/format-policy.md (December 2026)'
+const policyCitation = 'Wizards Commander Brackets beta, 14 December 2026'
 
 /** Commander rules and policy, for the primer. */
 export const formatTerms = {
@@ -65,7 +66,7 @@ export const formatTerms = {
   bracket: {
     term: 'Brackets',
     definition:
-      "Wizards' five Commander Brackets, from 1 Exhibition to 5 cEDH, describe the game a deck aims for so players can match decks. They are an optional matchmaking tool, not a calculator; no setting here assigns a deck's bracket.",
+      'Choose an experience for your table from Exhibition, Battlecruiser, Clash, High-Power and Unlimited. Agree on exceptions before playing. A deck list alone cannot determine its bracket.',
     kind: 'policy',
     citation: policyCitation,
     source: policy,
@@ -73,7 +74,7 @@ export const formatTerms = {
   gameChanger: {
     term: 'Game Changers',
     definition:
-      "Cards on Wizards' list of cards that can warp games. Bracket guidance allows none in Brackets 1–2 (Bracket 1 exceptions need pregame agreement), up to three in Bracket 3, and no limit in Brackets 4–5.",
+      'Brackets 1 and 2 expect none. Clash allows three and excludes Permanent Fast Mana. High-Power allows six, including at most three from that category. Unlimited has no cap.',
     kind: 'policy',
     citation: policyCitation,
     source: policy,
@@ -81,7 +82,7 @@ export const formatTerms = {
   twoCardCombos: {
     term: 'Two-card combos',
     definition:
-      'Bracket guidance asks for no intentional two-card infinite combos in Brackets 1–2, and in Bracket 3 none that can happen cheaply in about the first six turns.',
+      'Brackets 1 through 3 avoid intentional two-card loops, locks and wins at any speed. Count a required commander as a piece.',
     kind: 'policy',
     citation: policyCitation,
     source: policy,
@@ -188,26 +189,17 @@ export const priorityTerms: Record<RecommendationStyle, GlossaryEntry> = {
   fun: { term: 'Surprise me', definition: 'Boosts interesting new picks.', kind: 'app' },
 }
 
-export const powerTerms: Record<PowerTarget, GlossaryEntry & { bracketHint: string }> = {
-  precon: {
-    term: 'Core',
-    definition: 'Excludes a short list of fast-mana cards as an app preference.',
-    kind: 'app',
-    bracketHint: 'Bracket 2',
-  },
-  upgraded: {
-    term: 'Upgraded',
-    definition: 'Allows fast mana and gently favours cheaper ramp, draw and removal.',
-    kind: 'app',
-    bracketHint: 'Bracket 3',
-  },
-  high: {
-    term: 'High power',
-    definition: 'Allows fast mana and favours cheaper ramp, draw and removal more strongly.',
-    kind: 'app',
-    bracketHint: 'Bracket 4',
-  },
-}
+export const powerTerms = Object.fromEntries(
+  targets.map((target, index) => [
+    target,
+    {
+      term: brackets[target].name,
+      definition: brackets[target].intent + ' ' + guidance(target),
+      kind: 'app',
+      bracketHint: 'Bracket ' + (index + 1),
+    },
+  ]),
+) as Record<PowerTarget, GlossaryEntry & { bracketHint: string }>
 
 /** App concepts named in the builder. */
 export const appTerms = {

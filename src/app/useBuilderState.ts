@@ -30,7 +30,11 @@ const storedFields = [
 ] as const
 
 const isPowerTarget = (value: unknown): value is PowerTarget =>
-  value === 'precon' || value === 'upgraded' || value === 'high'
+  value === 'exhibition' ||
+  value === 'unlimited' ||
+  value === 'precon' ||
+  value === 'upgraded' ||
+  value === 'high'
 
 function storedRecommendationStyle(value: unknown, saved: PersistedDeckState | null) {
   return migrateRecommendationPriority(

@@ -896,7 +896,7 @@
 }
 .play-style-choices {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 238px), 1fr));
   gap: 12px;
   margin: 24px 0;
 }
@@ -928,6 +928,7 @@
   --tier-light: #f6dd8f;
   --weight: 2;
 }
+.play-style-choice--unlimited,
 .play-style-choice--high {
   --tier-dark: #b3301a;
   --tier-light: #ffb054;
@@ -980,6 +981,7 @@
 }
 .play-style-title {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -992,7 +994,7 @@
   gap: 3px;
 }
 .play-style-meter i {
-  width: 18px;
+  width: 8px;
   height: 6px;
   border-radius: 3px;
   background: color-mix(in srgb, currentColor 20%, transparent);

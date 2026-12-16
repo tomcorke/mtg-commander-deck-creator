@@ -3,6 +3,7 @@ import {
   appTerms,
   claimKindLabels,
   formatTerms,
+  powerTerms,
   roleTerms,
   type GlossaryEntry,
 } from '../domain/glossary.ts'
@@ -96,7 +97,9 @@ export function CommanderPrimerDialog({ onClose }: { onClose: () => void }) {
         <GlossaryList
           entries={[
             formatTerms.bracket,
+            ...Object.values(powerTerms),
             formatTerms.gameChanger,
+            formatTerms.twoCardCombos,
             appTerms.power,
             appTerms.priority,
           ]}

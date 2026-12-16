@@ -94,7 +94,7 @@ test('finding suggestions reuse provider exclusions, power, goal, price, set pre
     raw('Tutor', { oracle_text: 'Search your library for a card.' }),
     raw('Extra turn', { oracle_text: 'Take an extra turn after this one.' }),
     raw('Future', { released_at: '2999-01-01' }),
-    raw('Lotus Petal'),
+    raw('Mox Amber'),
     raw('Banned', { legalities: { commander: 'banned' } }),
   ]
   const pool = buildEdhrecRecommendations(

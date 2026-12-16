@@ -13,7 +13,7 @@ export type DeferredCard<T> = {
   later?: boolean
 }
 export type EdhrecThemeCount = { count: number; slug: string; value: string }
-export type PowerTarget = 'precon' | 'upgraded' | 'high'
+export type PowerTarget = 'exhibition' | 'precon' | 'upgraded' | 'high' | 'unlimited'
 export type RecommendationStyle = 'thematic' | 'fun' | 'balanced' | 'competitive'
 
 export function normalizeRecommendationStyle(value: unknown): RecommendationStyle {
@@ -191,7 +191,7 @@ export type RecommendationScoreContext = {
   opposingAnswerCounts?: Partial<Record<OpposingStrategy, number>>
   /** Edited answer targets (#565); each strategy's boost eases at its own target. */
   opposingAnswerTargets?: OpposingAnswerTargets
-  /** Known combos each card would complete on its own; only High power scores them (#502). */
+  /** Known combos each card would complete on its own; High-Power and Unlimited score them (#502). */
   comboCompletions?: ReadonlyMap<string, ComboCompletionCount>
 }
 /** How many combos a card would complete, and how many of those end the game (#569). */

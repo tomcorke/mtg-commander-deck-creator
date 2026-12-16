@@ -1,3 +1,4 @@
+import { extraTurn, massDenial } from './domain/brackets.ts'
 import { cardFeatures, type AnalysisCard } from './deck-analysis.ts'
 import { hasTag } from './domain/creature-types.ts'
 import { supportedThemes } from './domain/recommendation-themes.ts'
@@ -24,29 +25,10 @@ export function deckTagCoverage<T extends TaggedCard>(cards: T[], selectedTags: 
   return [...coverage].map(([tag, matchingCards]) => ({ tag, cards: matchingCards }))
 }
 
-// Wizards' bracket barometers (mtg-knowledge-base format-policy.md). Names are Wizards'
-// mass land denial examples; text checks catch printed wording only. Two-card combos come from
-// Commander Spellbook data instead (src/domain/combo-index.ts).
-const massLandDenialExamples = new Set([
-  'Armageddon',
-  'Ruination',
-  'Sunder',
-  'Winter Orb',
-  'Blood Moon',
-])
-const massLandDenialText =
-  /\b(?:destroy|exile|return) all [^.]*\blands\b|\beach player sacrifices (?:all|\w+) lands\b|\blands don't untap\b/i
-const extraTurnText = /\btakes? \w+ extra turns?\b/i
-
 export function deckRiskIndicators<T extends { name: string; detail: string }>(cards: T[]) {
   return [
-    {
-      label: 'Mass land denial',
-      cards: cards.filter(
-        (card) => massLandDenialExamples.has(card.name) || massLandDenialText.test(card.detail),
-      ),
-    },
-    { label: 'Extra turns', cards: cards.filter((card) => extraTurnText.test(card.detail)) },
+    { label: 'Mass land denial', cards: cards.filter(massDenial) },
+    { label: 'Extra turns', cards: cards.filter(extraTurn) },
   ]
 }
 

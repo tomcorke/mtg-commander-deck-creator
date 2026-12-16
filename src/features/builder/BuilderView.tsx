@@ -1,3 +1,4 @@
+import { openPower } from '../../domain/brackets.ts'
 import { LandDropContext } from './LandDropContext.tsx'
 import { finishLabel } from '../../domain/printing.ts'
 import type { BatchRevealState } from './reveal-batch.ts'
@@ -633,6 +634,8 @@ export function BuilderView({ model }: { model: BuilderViewModel }) {
               recommendationBoard,
               commanderDetails?.colours ?? [],
               model.excludeGameChangers,
+              model.powerTarget,
+              model.deck,
             )
           }
           toSideboard={toSideboard}
@@ -942,6 +945,8 @@ export function BuilderView({ model }: { model: BuilderViewModel }) {
                         recommendationBoard,
                         commanderDetails?.colours ?? [],
                         model.excludeGameChangers,
+                        model.powerTarget,
+                        model.deck,
                       ),
                   ).length
                 }
@@ -983,6 +988,8 @@ export function BuilderView({ model }: { model: BuilderViewModel }) {
                     recommendationBoard,
                     commanderDetails?.colours ?? [],
                     model.excludeGameChangers,
+                    model.powerTarget,
+                    model.deck,
                   )
                   return (
                     <article
@@ -1189,7 +1196,7 @@ export function BuilderView({ model }: { model: BuilderViewModel }) {
                         }
                         showTheme={Boolean(theme)}
                         showSubThemes={activeSubThemes.length > 0}
-                        showCombo={model.powerTarget === 'high'}
+                        showCombo={openPower(model.powerTarget)}
                       />
                       {commanderPromotionInfo(card, deck, commanderDetails?.colours ?? [])
                         ?.canPromote && (

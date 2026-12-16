@@ -1,3 +1,4 @@
+import { grantsExtraTurn, gameChanger, targetError } from './brackets.ts'
 import { normalizeScryfallGameplay, type ScryfallCard } from './card-model.ts'
 import { hasBackFace } from './card-layout.ts'
 import { scryfallTypeLine } from './scryfall-type-line.ts'
@@ -5,7 +6,6 @@ import { defaultFinish, finishPrice, foilTypeFor } from './printing.ts'
 import {
   cardText,
   isReleased,
-  preconFastMana,
   recommendationReasons,
   slotReason,
 } from './recommendation-scoring.ts'
@@ -112,15 +112,6 @@ const searchesForNonland = (text: string) =>
       !/\b(?:lands?|Plains|Island|Swamp|Mountain|Forest) cards?\b/i.test(object) ||
       /\b(?:nonland|artifact|creature|enchantment|instant|sorcery)\b/i.test(object),
   )
-const grantsExtraTurn = (text: string) =>
-  text
-    .split(/[.\n]/)
-    .some(
-      (effect) =>
-        !/can't|cannot|can’t|skip|instead/i.test(effect) &&
-        /\b(?:takes?|gets?) (?:an?|one|two|three|\d+|x) extra turns?\b/i.test(effect),
-    )
-
 /** Scryfall release filter: a fixed date when supplied, otherwise the provider's own today. */
 export const releasedBy = (today?: string) => `date<=${today ?? 'today'}`
 
@@ -132,11 +123,18 @@ export function excludedByOptions(
   const text = cardText(card)
   return (
     card.legalities?.commander !== 'legal' ||
-    (options.excludeGameChangers && card.game_changer !== false) ||
+    (options.excludeGameChangers &&
+      gameChanger({ name: card.name, gameChanger: card.game_changer ?? undefined }) !== false) ||
     (options.excludeTutors && searchesForNonland(text)) ||
     (options.excludeExtraTurns && grantsExtraTurn(text)) ||
     (options.excludeUnreleased && (!card.released_at || !isReleased(card, options.today))) ||
-    (options.powerTarget === 'precon' && preconFastMana.has(card.name))
+    Boolean(
+      targetError(
+        { name: card.name, gameChanger: card.game_changer ?? undefined, detail: text },
+        [],
+        options.powerTarget,
+      ),
+    )
   )
 }
 

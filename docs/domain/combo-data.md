@@ -1,6 +1,6 @@
 # Combo data
 
-Deck review's **Known combos** section lists combos in the main deck and cards one away from a combo, using [Commander Spellbook](https://commanderspellbook.com/) data (#502). Recommendations use the same data: offers that complete a combo carry a note, and High power ranks them higher. This note covers the app's integration. Reusable provider facts (access, the bulk export, statuses and tags, licence) live in the knowledge base's [Commander Spellbook combo data](../../../mtg-knowledge-base/knowledge/topics/providers/combo-data.md) topic, reviewed 2026-11-13.
+Deck review's **Known combos** section lists combos in the main deck and cards one away from a combo, using [Commander Spellbook](https://commanderspellbook.com/) data (#502). Recommendations use the same data: offers that complete a combo carry a note, and High-Power and Unlimited rank them higher. This note covers the app's integration. Reusable provider facts (access, the bulk export, statuses and tags, licence) live in the knowledge base's [Commander Spellbook combo data](../../../mtg-knowledge-base/knowledge/topics/providers/combo-data.md) topic, reviewed 2026-11-13.
 
 ## Kind of claim
 
@@ -43,34 +43,24 @@ On the Meren audit list from `docs/agents/design-conventions.md`, these rules re
 
 ## Power
 
-Power changes how Deck review and recommendations treat combo pieces. It is an app setting, not a bracket:
+Exhibition, Battlecruiser and Clash highlight combo completions for review. Add all and starting decks skip known pairs with results indicating a win, loop or lock when the links are available. Individual offers remain available so players can judge intent. A required commander counts as one piece.
 
-| Power    | Included combos                              | Cards one away                                                      |
-| -------- | -------------------------------------------- | ------------------------------------------------------------------- |
-| Core     | Amber status; a note quotes bracket guidance | "Cards that would add a combo": add one only on purpose             |
-| Upgraded | Neutral status; the same bracket note        | "One card away"                                                     |
-| High     | Success status                               | "Add one card to complete a combo": listed as additions to consider |
-
-An offer that would complete a combo carries a **Completes a combo** note at every Power, styled like the Included combos status:
-
-- **Core:** amber; add it only on purpose, and tell your table. Ranking is unchanged.
-- **Upgraded:** neutral; worth mentioning to your table. Ranking is unchanged.
-- **High:** success; a **Combo completion** score ranks it higher, more for a combo that ends the game (see [Result weighting](#result-weighting)).
+High-Power and Unlimited favour known combo completions, with a larger boost for results that end the game. See [result weighting](#result-weighting).
 
 ## Recommendations
 
 Ranking runs in the builder reducer, which must replay the same actions to the same queue, so it never reads the lazily loaded index. Builder state instead holds `comboLinks`: up to 300 combos (fewest cards, then most popular) whose pieces are all among the main deck, queue, Later cards and buffered local candidates, with any must-be-commander piece a commander (`reachableComboLinks`). Links use the app's card names, matched by Oracle ID then name as above.
 
-- **Pool load:** at High power, `start` loads the index alongside the pool and waits up to 2 seconds for it once the pool is ready, so the first batch can rank with links. Slower or failed loads rank without them. Other Powers do not wait; their notes appear once the effect stores links.
+- **Pool load:** at High-Power and Unlimited, `start` loads the index alongside the pool and waits up to 2 seconds for it once the pool is ready, so the first batch can rank with links. Slower or failed loads rank without them. Other Powers do not wait; their notes appear once the effect stores links.
 - **Afterwards:** `useComboLinksEffect` recomputes links when the set of deck and pool card names, or the commanders, changes, and stores them with a `data` action only when they differ. Storing links never re-ranks, so the visible batch never shuffles; the next ranking (Next recommendations, a settings commit) uses them.
-- **Scoring:** `buildRecommendationContext` counts, for each card, the links it alone would complete with the current main deck and commanders, and how many of those end the game (`comboCompletions`). Deck doctor's replacement scores share that context, so High power favours combo-completing replacements too. Only High power scores them, as [Result weighting](#result-weighting) describes, shown as **Combo completion** in "Why this card" at High only. Each ranking re-counts as the deck grows.
+- **Scoring:** `buildRecommendationContext` counts, for each card, the links it alone would complete with the current main deck and commanders, and how many of those end the game (`comboCompletions`). Deck doctor's replacement scores share that context, so High-Power and Unlimited favour combo-completing replacements too. Only High-Power and Unlimited score them, as [Result weighting](#result-weighting) describes, shown as **Combo completion** in "Why this card" at those targets. Each ranking re-counts as the deck grows.
 - **Notes:** `ComboOfferNote` names the deck pieces of the first combo with card references and links it on Spellbook.
 
 Limits: the 300-link cap is chosen without regard to the deck or results, so with a large pool, short pool-only combos can crowd out a longer combo the deck is one card from completing. Links are not saved with a deck; they return once combo data loads after a restore. The deckbuild CLI has no combo data, so its rankings never include the combo factor.
 
 ## Result weighting
 
-High power weights the **Combo completion** score by what each combo does (#569). Each link carries `wins`: whether any of the combo's Spellbook results ends the game for opponents (`comboWins` in `src/domain/combo-index.ts`). A card scores 7 for each winning combo it completes and 3 for each other, capped at 10. Without a winning combo it stops at 6, so two minor combos never match one that wins:
+High-Power and Unlimited weight the **Combo completion** score by what each combo does (#569). Each link carries `wins`: whether any of the combo's Spellbook results ends the game for opponents (`comboWins` in `src/domain/combo-index.ts`). A card scores 7 for each winning combo it completes and 3 for each other, capped at 10. Without a winning combo it stops at 6, so two minor combos never match one that wins:
 
 | Completes                              | Score |
 | -------------------------------------- | ----: |
@@ -92,4 +82,4 @@ Two Spellbook fields looked like alternatives and are not used:
 
 ## Proof
 
-`pnpm test` covers the stream splitter, filters, wire validation, matching rules, combo links and completions, the winning-result reading over real Spellbook result names, the High-only score and its result weighting, and reducer replay with stored links. `pnpm check:deck-combos:browser` serves a synthetic index and checks each Power framing, details for a missing card, the deck-list filter, the unavailable state and the 390px layout; `DECK_COMBOS_SCREENSHOTS=<dir>` saves light, dark and narrow evidence. `pnpm check:combo-offers:browser` checks the offer note at each Power, its card reference and Spellbook link, the High score rows (3 for a combo that does not end the game, 7 for one that does), that High ranks the winning combo's card first in the next batch while Core does not, and no note without combo data; `COMBO_OFFERS_SCREENSHOTS=<dir>` saves evidence. The card-reference and contrast gates open the section, and an offer note from a fixture that adds one offer combo. Browser gates otherwise answer `/combo-index.json` with 404, so a locally generated index never mixes into fixture runs.
+`pnpm test` covers the stream splitter, filters, wire validation, matching rules, combo links and completions, the winning-result reading over real Spellbook result names, the combo score and its result weighting, and reducer replay with stored links. `pnpm check:deck-combos:browser` serves a synthetic index and checks each Power framing, details for a missing card, the deck-list filter, the unavailable state and the 390px layout; `DECK_COMBOS_SCREENSHOTS=<dir>` saves light, dark and narrow evidence. `pnpm check:combo-offers:browser` checks the offer note at each Power, its card reference and Spellbook link, the High score rows (3 for a combo that does not end the game, 7 for one that does), that High ranks the winning combo's card first in the next batch while Battlecruiser does not, and no note without combo data; `COMBO_OFFERS_SCREENSHOTS=<dir>` saves evidence. The card-reference and contrast gates open the section, and an offer note from a fixture that adds one offer combo. Browser gates otherwise answer `/combo-index.json` with 404, so a locally generated index never mixes into fixture runs.

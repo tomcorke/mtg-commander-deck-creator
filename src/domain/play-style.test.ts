@@ -14,7 +14,7 @@ test('presets map current preferences without mutating them or claiming a bracke
     excludeGameChangers: true,
     limitGameChangers: false,
     excludeTutors: false,
-    excludeExtraTurns: true,
+    excludeExtraTurns: false,
   }
   const original = structuredClone(current)
   assert.deepEqual(playStyleSettings(current, 'casual'), {
@@ -23,7 +23,7 @@ test('presets map current preferences without mutating them or claiming a bracke
     excludeGameChangers: true,
     limitGameChangers: false,
     excludeTutors: true,
-    excludeExtraTurns: true,
+    excludeExtraTurns: false,
   })
   assert.deepEqual(playStyleSettings(current, 'upgraded'), {
     ...current,
@@ -32,7 +32,7 @@ test('presets map current preferences without mutating them or claiming a bracke
     excludeGameChangers: false,
     limitGameChangers: true,
     excludeTutors: false,
-    excludeExtraTurns: true,
+    excludeExtraTurns: false,
   })
   assert.deepEqual(playStyleSettings(current, 'high'), {
     powerTarget: 'high',
@@ -44,7 +44,7 @@ test('presets map current preferences without mutating them or claiming a bracke
   })
   assert.deepEqual(current, original)
   assert.equal(matchingPlayStyle(current), undefined)
-  for (const style of ['casual', 'upgraded', 'high'] as const)
+  for (const style of ['exhibition', 'casual', 'upgraded', 'high', 'unlimited'] as const)
     assert.equal(matchingPlayStyle(playStyleSettings(current, style)), style)
   assert.equal(
     matchingPlayStyle({ ...playStyleSettings(current, 'casual'), excludeTutors: false }),

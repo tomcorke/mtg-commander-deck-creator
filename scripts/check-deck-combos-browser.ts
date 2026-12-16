@@ -58,7 +58,10 @@ async function checkHigh(browser: Browser, base: string) {
   try {
     const section = combos(page)
     await section.getByText('2 in deck').waitFor()
-    assert.match((await section.textContent()) ?? '', /High power treats combos as a way to win/)
+    assert.match(
+      (await section.textContent()) ?? '',
+      /Recommendations favour known combo completions/,
+    )
     assert.equal(await section.locator('.deck-review-status.good').count(), 1)
     assert.equal(
       await section
@@ -125,8 +128,8 @@ async function checkCore(browser: Browser, base: string) {
     await section.getByText('2 in deck').waitFor()
     assert.equal(await section.locator('.deck-review-status.attention').count(), 1)
     const text = (await section.textContent()) ?? ''
-    assert.match(text, /Core power treats combos as a caution/)
-    assert.match(text, /no intentional two-card infinite combos in Brackets 1–2/)
+    assert.match(text, /Brackets 1 through 3/)
+    assert.match(text, /intentional two-card loops, locks and wins/)
     assert.match(text, /Cards that would add a combo \(1\)/)
     assert.doesNotMatch(text, /is Bracket|in Bracket \d deck/)
     assert.deepEqual(errors, [])
@@ -145,7 +148,7 @@ async function checkUnavailable(browser: Browser, base: string) {
         .locator('.deck-review-section')
         .filter({ hasText: 'Play experience' })
         .textContent()) ?? '',
-      /they are unavailable/,
+      /Combo checks are unavailable/,
     )
     assert.deepEqual(errors, [])
   } finally {

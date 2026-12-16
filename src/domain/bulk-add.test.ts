@@ -10,7 +10,7 @@ import { builderPoolKey } from './builder-settings.ts'
 import { toCard, toDeckCard, type Card, type ScryfallCard } from './card-model.ts'
 import { cardConstructionError } from './commander-construction.ts'
 import { analyseDeck, rolesForCard } from '../deck-analysis.ts'
-import { bulkAddStatus, bulkAddedNames, startingDeckSummary } from './bulk-add.ts'
+import { landPlanAllowed, bulkAddStatus, bulkAddedNames, startingDeckSummary } from './bulk-add.ts'
 import { deckPriceTotal } from './deck-price.ts'
 import { gameChangerLimit } from './play-style.ts'
 
@@ -329,6 +329,7 @@ test('Choose lands rejects the whole plan when a kept land fails a manual Add ch
     toDeckCard(scryfall(`GC ${index}`, { game_changer: true })),
   )
   const limited = builder({
+    powerTarget: 'upgraded',
     deck: [commander, ...changers],
     excludeGameChangers: false,
     limitGameChangers: true,
@@ -529,4 +530,58 @@ test('role quotas prefer a single-role alternative over an already-completed ove
   assert.equal(analyseDeck(result.state.deck).counts.draw, 1)
   assert.ok(result.state.deck.some((c) => c.name === 'Only draw'))
   assert.ok(!result.state.deck.some((c) => c.name === overlap.name))
+})
+
+test('High-Power counts fast mana within six, including the commander and earlier batch picks', () => {
+  const queue = ['Mox Opal', 'Chrome Mox', 'Entomb', 'Mana Drain'].map((name) => card(name))
+  const deck = [
+    { ...commander, gameChanger: true },
+    ...['Ancient Tomb', 'Mox Amber', 'Displacer Kitten'].map((name) => toDeckCard(scryfall(name))),
+  ]
+  const result = apply(builder({ queue, deck, powerTarget: 'high', excludeGameChangers: false }), {
+    type: 'addBatch',
+  })
+  assert.deepEqual(names(result.state.deck.slice(deck.length)), ['Mox Opal', 'Entomb'])
+})
+test('Clash avoids automatically completing a loop, including one with the commander', () => {
+  const state = builder({
+    queue: draftPool(),
+    powerTarget: 'upgraded',
+    comboLinks: [{ id: 'a', cards: ['Leader', 'Rock 0'], wins: false, loopOrLock: true }],
+  })
+  for (const action of [
+    { type: 'addBatch' },
+    { type: 'buildStartingDeck', basics: [forest] },
+  ] as const) {
+    const result = apply(state, { ...action } as BuilderAction)
+    assert.equal(result.error, undefined)
+    assert(!names(result.state.deck).includes('Rock 0'))
+    assert(names(result.state.deck).includes('Rock 1'))
+  }
+})
+
+test('land planning, land confirmation and Doctor account for earlier pieces in the same plan', () => {
+  const one = land('First'),
+    two = land('Second')
+  const comboLinks = [{ id: 'pair', cards: [one.name, two.name], wins: true }]
+  const allowed = landPlanAllowed([commander], ['G'], { powerTarget: 'upgraded', comboLinks })
+  assert(allowed(one, []))
+  assert(!allowed(two, [one]))
+  assert(landPlanAllowed([commander], ['G'], { powerTarget: 'high', comboLinks })(two, [one]))
+  const deck = [commander, toDeckCard(scryfall('A')), toDeckCard(scryfall('B'))]
+  const state = builder({ deck, powerTarget: 'upgraded', comboLinks })
+  for (const action of [
+    { type: 'addBasics', cards: [], nonbasics: [one, two] },
+    {
+      type: 'doctorApply',
+      cuts: deck.slice(1).map((cutCard, i) => ({ cutCard, cutIndex: i + 1 })),
+      additions: [one, two],
+      id: 'pair',
+      moveCutToSideboard: false,
+    },
+  ] satisfies BuilderAction[]) {
+    const result = apply(state, action)
+    assert.match(result.error ?? '', /two-card combo/)
+    assert.equal(result.state, state)
+  }
 })

@@ -4,21 +4,23 @@ Issue [#103](https://github.com/tomcorke/mtg-commander-deck-creator/issues/103) 
 
 ## Profiles and limits
 
-The saved identifiers remain `precon`, `upgraded`, and `high`. These are app targets, not official brackets. Priority, exclusions, editable role targets, theme, price and collection constraints remain independent settings.
+The [14 December 2026 beta](https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026) guides recommendations and review. Existing saved IDs retain their bracket numbers. The following scoring choices are app heuristics.
 
-- **Core (`precon`):** preserve existing role ranking and the existing short fast-mana filter. Aim for incremental development without weakening the deck by suppressing functional roles.
-- **Upgraded:** gently prefer earlier ramp, draw and targeted interaction. Deduct one point per mana value above 3, capped at 4; wipes use threshold 5.
-- **High:** prefer earlier utility more strongly. Deduct two points per mana value above 2, capped at 8; wipes use threshold 4.
+- Exhibition and Battlecruiser (`exhibition`, `precon`) exclude Game Changers. Neither deducts points for pace.
+- Clash (`upgraded`) allows three Game Changers, excluding Permanent Fast Mana. Utility above mana value 3 and wipes above 5 lose one point per excess mana, capped at four.
+- High-Power (`high`) allows six Game Changers including up to three Permanent Fast Mana cards. Unlimited (`unlimited`) has no bracket caps. Both double the deduction, lower each threshold by one and cap the penalty at eight.
+
+Scryfall returned the same 59 Game Changers as Wizards on 16 December. Its boolean does not identify the 12 Permanent Fast Mana cards. The app uses the official names for this subset and reconciles December additions and removals for stale cards. Revisit both lists at the next update. Text checks screen likely mass land denial through High-Power and a second apparent extra-turn effect through Clash. They miss indirect effects and cannot infer plans to copy or recur a spell.
 
 The deduction is a separate `powerFitPenalty` in score explanations. It applies to the shared heuristic role classifier, across all priorities and recommendation surfaces. A card with several utility roles receives one deduction. No deduction applies to lands, unknown mana values, X costs, or cards with no detected utility/wipe role. An omitted target preserves previous ranking for API callers. Positive factors total 108, including the strategy-package term; this deduction reduces that total.
 
-These thresholds are uncalibrated app heuristics. Mana value is not efficiency, consistency, quality, casting probability or a win-turn prediction. Alternate costs, modal faces, conditional effects, repeatable engines and thematic expensive utility can be misranked. This is deliberately a small preference, not a cutoff: expensive functional cards remain eligible, and role deficits retain their existing weighting. Keeping every candidate eligible does not prove Core decks are functional. No target automatically excludes tutors, extra turns or Game Changers; explicit exclusions still apply in preparation. Existing Core fast-mana filtering remains unchanged.
+These thresholds are uncalibrated app heuristics. Mana value is not efficiency, consistency, quality, casting probability or a win-turn prediction. Alternate costs, modal faces, conditional effects, repeatable engines and thematic expensive utility can be misranked. This is deliberately a small preference, not a cutoff: expensive functional cards remain eligible, and role deficits retain their existing weighting.
 
 ## Combo treatment
 
-Power also changes how Deck review and recommendations treat Commander Spellbook combos: Core treats them as a caution, Upgraded lists them for table talk, and High lists cards that complete one as additions to consider. Offers that complete a combo carry a note at every Power; only High adds a **Combo completion** score of up to 10, which raises the positive total to 118. Scoring version 7 weights it by what the combo does: 7 for a combo whose results end the game, 3 for one that does not ([result weighting](combo-data.md#result-weighting)). Scoring version 6 also passes Power to Next recommendations ranking, which had dropped it, so the power-target deduction now applies after the first batch too. See [combo data](combo-data.md#power).
+Spellbook matches prompt players to check two-card loops, locks and wins through Clash. High-Power and Unlimited boost combo completions by up to ten points. See [combo data](combo-data.md) for coverage and scoring. Count a required commander as a piece. A loop can matter even when winning requires a separate payoff.
 
-## Policy recheck
+## Historical policy recheck (superseded)
 
 Read the sibling knowledge base's `knowledge/topics/commander/format-policy.md`, then reopened the [current Wizards format page](https://magic.wizards.com/en/formats/commander) and [October 21, 2025 update](https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-october-21-2025) on 2026-10-27. The format page still describes optional brackets through intended game experience; the update explicitly removes tutor restrictions and the Core/precon equivalence. These policy sources support keeping app targets and tutor preferences separate from bracket verdicts. They do not supply the scoring thresholds above. This narrow recheck does not revalidate the entire ban list or Game Changers list.
 

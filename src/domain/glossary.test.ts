@@ -49,5 +49,11 @@ test('labels across the app come from the glossary', () => {
     competitive: 'Deck needs first',
     fun: 'Surprise me',
   })
-  assert.deepEqual(powerLabels, { precon: 'Core', upgraded: 'Upgraded', high: 'High power' })
+  assert.deepEqual(powerLabels, {
+    exhibition: 'Exhibition',
+    precon: 'Battlecruiser',
+    upgraded: 'Clash',
+    high: 'High-Power',
+    unlimited: 'Unlimited',
+  })
 })

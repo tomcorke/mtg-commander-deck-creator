@@ -1,3 +1,12 @@
+import {
+  brackets,
+  multipleTurns,
+  gameChanger,
+  permanentFastMana,
+  guidance,
+  openPower,
+} from '../../domain/brackets.ts'
+import { comboWins, comboLoopsOrLocks } from '../../domain/combo-index.ts'
 import type { ReactNode } from 'react'
 import type { TargetKey } from '../../deck-analysis.ts'
 
@@ -235,8 +244,27 @@ export function DeckOverview({
     combos.status === 'ready'
       ? combos.matches.included.filter(({ cards }) => cards.length === 2)
       : undefined
+  const target = brackets[powerTarget]
+  const changers = deck.filter(gameChanger)
+  const fast = deck.filter(permanentFastMana)
+  const unknown = deck.filter((card) => gameChanger(card) === undefined)
+  const signals = deckRiskIndicators(deck)
+  const issues = [
+    changers.length > target.total && 'Too many Game Changers',
+    fast.length > target.fast && 'Permanent Fast Mana exceeds the target',
+    powerTarget !== 'unlimited' && signals[0].cards.length > 0 && 'Check possible mass land denial',
+    !openPower(powerTarget) &&
+      (signals[1].cards.length > 1 || signals[1].cards.some(multipleTurns)) &&
+      'Check for multiple intentional extra turns',
+    !openPower(powerTarget) &&
+      twoCardCombos?.some(({ results }) => comboWins(results) || comboLoopsOrLocks(results)) &&
+      'Check two-card loops, locks or wins',
+  ].filter(Boolean)
   const riskIndicators: { label: string; cards: DeckCard[]; count?: number }[] = [
-    ...deckRiskIndicators(deck),
+    { label: 'Game Changers', cards: changers },
+    { label: 'Permanent Fast Mana', cards: fast },
+    ...(unknown.length ? [{ label: 'Unknown Game Changer status', cards: unknown }] : []),
+    ...signals,
     ...(twoCardCombos
       ? [
           {
@@ -602,18 +630,21 @@ export function DeckOverview({
           </div>
         </section>
         <section className="deck-review-section">
-          <h3>Play experience signals</h3>
+          <h3>Play experience signals · {target.name}</h3>
+          <p>{guidance(powerTarget)}</p>
+          {issues.length > 0 && (
+            <p>
+              <strong>{issues.join('. ')}.</strong>
+            </p>
+          )}
           <p>
-            Bracket guidance names mass land denial, extra turns and two-card infinite combos as
-            signals for table talk, not a power rating. Detection uses printed text and
-            Wizards&apos; examples, so it can miss cards. Two-card combos come from Commander
-            Spellbook and can include combos that are not infinite
+            Card text and Commander Spellbook can miss effects and cannot determine intent. Check
+            repeatable extra turns and discuss exceptions before playing.{' '}
             {twoCardCombos
-              ? ''
+              ? 'Two-card matches include other outcomes.'
               : combos.status === 'loading'
-                ? '; they are loading'
-                : '; they are unavailable'}
-            . Win-the-game text finds cards that say you win or an opponent loses.
+                ? 'Combo checks are loading.'
+                : 'Combo checks are unavailable.'}
           </p>
           <div className="deck-review-types">
             {riskIndicators.map(({ label, cards, count = cards.length }) => (

@@ -122,7 +122,7 @@ async function checkHigh(browser: Browser, base: string) {
     await shown.waitFor()
     assert.match(
       await text(page, spares[0].name),
-      /Completes a combo ?With Combo check altar\. High power ranks it higher\./,
+      /Completes a combo ?With Combo check altar\. Ranked higher for completing a combo\./,
     )
     assert.equal(await shown.locator('.deck-review-status.good').count(), 1)
     assert.equal(
@@ -178,7 +178,7 @@ async function checkCore(browser: Browser, base: string) {
     await shown.waitFor()
     assert.match(
       await text(page, spares[0].name),
-      /Completes a combo ?With Combo check altar\. Core power: add it only on purpose, and tell your table\./,
+      /Completes a combo ?With Combo check altar\. Avoid intentional two-card loops, locks or wins\./,
     )
     assert.equal(await shown.locator('.deck-review-status.attention').count(), 1)
     assert.doesNotMatch(await shown.innerText(), /Bracket/)
@@ -200,8 +200,11 @@ async function checkUpgradedAndUnavailable(browser: Browser, base: string) {
     const { page, context, errors } = await open(browser, base, 'upgraded')
     const shown = note(page, spares[0].name)
     await shown.waitFor()
-    assert.match(await text(page, spares[0].name), /Worth mentioning to your table\./)
-    assert.equal(await shown.locator('.deck-review-status.neutral').count(), 1)
+    assert.match(
+      await text(page, spares[0].name),
+      /Avoid intentional two-card loops, locks or wins\./,
+    )
+    assert.equal(await shown.locator('.deck-review-status.attention').count(), 1)
     assert.deepEqual(errors, [])
     await context.close()
   }

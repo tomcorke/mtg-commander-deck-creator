@@ -1,3 +1,4 @@
+import { targets } from '../../domain/brackets.ts'
 import type { BuilderSettings } from '../../domain/builder-state.ts'
 import { type Dispatch, type SetStateAction, useEffect } from 'react'
 import { useDialogFocus } from '../../shared/hooks.ts'
@@ -18,7 +19,11 @@ import {
 } from '../../domain/glossary.ts'
 import { priceSourceNote } from '../../domain/deck-price.ts'
 import type { CollectionMode, RecommendationStyle } from '../../recommendations.ts'
-import { opposingStrategies, type OpposingStrategy } from '../../domain/recommendation-types.ts'
+import {
+  opposingStrategies,
+  type PowerTarget,
+  type OpposingStrategy,
+} from '../../domain/recommendation-types.ts'
 import {
   describeOwnedCards,
   ownershipModeLabels,
@@ -26,8 +31,6 @@ import {
   type OwnedCardList,
   type OwnershipMode,
 } from '../../domain/owned-cards.ts'
-
-type PowerTarget = 'precon' | 'upgraded' | 'high'
 
 type SettingHelpProps = {
   id: string
@@ -211,7 +214,7 @@ export function RecommendationSettingsModal({
               value={powerTarget}
               onChange={(event) => choosePowerTarget(event.target.value as PowerTarget)}
             >
-              {(['precon', 'upgraded', 'high'] as const).map((power) => (
+              {targets.map((power) => (
                 <option key={power} value={power}>
                   {powerTerms[power].term} ({powerTerms[power].bracketHint})
                 </option>
@@ -220,7 +223,9 @@ export function RecommendationSettingsModal({
             <SettingHelp
               id="power-target-help"
               label="Power"
-              description={`${optionHelp(powerTerms)} These settings do not verify a bracket.`}
+              description={
+                powerTerms[powerTarget].definition + ' Stricter filters below still apply.'
+              }
             />
           </div>
           <div className="recommendation-setting">
@@ -497,7 +502,7 @@ export function RecommendationSettingsModal({
               <SettingHelp
                 id="limit-game-changers-help"
                 label="Limit to 3 Game Changers"
-                description="Bracket 3 allows up to three Game Changers. Once the main deck holds three, no more are recommended or added from recommendations."
+                description="This optional cap can tighten High-Power or Unlimited. Once the main deck holds three, no more are recommended or added from recommendations."
               />
             </div>
             <div className="recommendation-setting-toggle">
