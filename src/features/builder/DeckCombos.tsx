@@ -1,3 +1,4 @@
+import { openPower } from '../../domain/brackets.ts'
 import { useMemo, useState } from 'react'
 import { cardNameKey, type DeckCard } from '../../domain/card-model.ts'
 import {
@@ -15,26 +16,18 @@ import type { DeckComboState } from './useDeckCombos.ts'
 
 // How each Power setting treats combo pieces (docs/domain/combo-data.md). Bracket wording follows
 // mtg-knowledge-base knowledge/topics/commander/format-policy.md; no setting assigns a bracket.
-const powerTreatment: Record<
-  PowerTarget,
-  { note: string; includedKind: 'attention' | 'neutral' | 'good'; nearHeading: string }
-> = {
-  precon: {
-    note: `Core power treats combos as a caution. ${formatTerms.twoCardCombos.definition} Talk to your table about any combo below, and add a card that completes one only on purpose.`,
-    includedKind: 'attention',
-    nearHeading: 'Cards that would add a combo',
-  },
-  upgraded: {
-    note: `Upgraded power lists combos for table talk. ${formatTerms.twoCardCombos.definition}`,
-    includedKind: 'neutral',
-    nearHeading: 'One card away',
-  },
-  high: {
-    note: 'High power treats combos as a way to win: cards that complete one are listed as additions to consider.',
-    includedKind: 'good',
-    nearHeading: 'Add one card to complete a combo',
-  },
-}
+const powerTreatment = (power: PowerTarget) =>
+  openPower(power)
+    ? {
+        note: 'Recommendations favour known combo completions.',
+        includedKind: 'good' as const,
+        nearHeading: 'Add one card to complete a combo',
+      }
+    : {
+        note: formatTerms.twoCardCombos.definition,
+        includedKind: 'attention' as const,
+        nearHeading: 'Cards that would add a combo',
+      }
 const preview = 6
 
 function ComboCards({
@@ -132,7 +125,7 @@ export function DeckCombos({
   }, [deck])
   const deckCard = (card: ComboCard) =>
     (card.oracleId && deckCards.get(card.oracleId)) || deckCards.get(cardNameKey(card.name))
-  const treatment = powerTreatment[powerTarget]
+  const treatment = powerTreatment(powerTarget)
   const cardProps = { deckCard, openCard, openCardByName }
 
   if (state.status !== 'ready')

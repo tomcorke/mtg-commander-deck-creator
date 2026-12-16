@@ -60,7 +60,7 @@ const recommendationScoreFactors = [
     label: 'Combo completion',
     max: recommendationScoreFactorMaximums.combo,
     description:
-      'High power only: completes a Commander Spellbook combo with cards already in your deck. A combo whose listed results end the game, such as a win or unbounded damage, counts more than one that does not. Spellbook is a community database; a listed combo is not a bracket rating.',
+      'High-Power and Unlimited only: completes a Commander Spellbook combo with cards already in your deck. A combo whose listed results end the game, such as a win or unbounded damage, counts more than one that does not. Spellbook is a community database; a listed combo is not a bracket rating.',
   },
   {
     key: 'manaFitPenalty',
@@ -74,7 +74,7 @@ const recommendationScoreFactors = [
     label: 'Power-target penalty',
     max: recommendationScoreFactorMaximums.powerFitPenalty,
     description:
-      'Upgraded gently favours lower-cost ramp, draw and interaction; High favours them more strongly. Core adds no deduction. Mana value is a pace heuristic, not a bracket verdict or a win-turn prediction.',
+      'Clash gently favours lower-cost ramp, draw and interaction; High-Power and Unlimited favour them more strongly. Exhibition and Battlecruiser add no deduction. Mana value is a pace heuristic, not a bracket verdict or a win-turn prediction.',
   },
   {
     key: 'popularityPenalty',

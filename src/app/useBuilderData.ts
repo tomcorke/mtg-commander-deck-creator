@@ -1,3 +1,4 @@
+import { targetError, completesPair } from '../domain/brackets.ts'
 import { dismissedThemeCounts } from '../domain/recommendation-themes.ts'
 import { chooseLandsOpen } from './routes.ts'
 import { hasTag } from '../domain/creature-types.ts'
@@ -156,6 +157,7 @@ function healthSuggestionCards(deps: BuilderDataDeps, missingHealthRoles: string
                 deck,
                 commanderDetails?.colours ?? [],
                 deps.excludeGameChangers,
+                deps.powerTarget,
               ) &&
               rolesForCard(card).some((role) => missingHealthRoles.includes(role)) &&
               cards.findIndex((item) => item.name === card.name) === index,
@@ -205,6 +207,7 @@ export function buildLandPlan(deps: BuilderDataDeps) {
       identity,
       Boolean(deps.excludeGameChangers),
       Boolean(deps.limitGameChangers),
+      input.powerTarget,
     ),
   })
 }
@@ -421,6 +424,7 @@ function themeAlternativeFinder(deps: BuilderDataDeps, batch: Card[]) {
       deps.commanderDetails?.colours ?? [],
       // The same Game Changer test the builder's Add applies.
       deps.excludeGameChangers || (deps.limitGameChangers && gameChangersAtLimit(deps.deck)),
+      deps.powerTarget,
     )
   const later = setAsideCards({
     // Entries the current pool or price cap left out stay off, as they do for the queue.
@@ -574,6 +578,8 @@ function buildRecommendationData(
         (card) =>
           withinPriceCap(card, deps.maxPrice) &&
           !blockedReplacements.has(card.name) &&
+          !targetError(card, remainingDeck, deps.powerTarget) &&
+          !completesPair(card, remainingDeck, deps.powerTarget, deps.comboLinks) &&
           (deps.collectionMode !== 'only' ||
             card.collectionMatch ||
             deps.collectionSets.includes(card.set)) &&

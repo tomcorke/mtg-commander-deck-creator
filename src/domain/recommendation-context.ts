@@ -1,3 +1,4 @@
+import { openPower } from './brackets.ts'
 import {
   analyseDeck,
   defaultDeckTargets,
@@ -90,7 +91,7 @@ export function buildRecommendationContext(
     opposingStrategies,
     opposingAnswerCounts: opposingAnswerCounts(deck, opposingStrategies),
     opposingAnswerTargets: normalizeOpposingAnswerTargets(settings.opposingAnswerTargets),
-    ...(settings.powerTarget === 'high' &&
+    ...(openPower(settings.powerTarget) &&
       settings.comboLinks?.length && {
         comboCompletions: comboCounts(settings.comboLinks, [
           ...deck.map(({ name }) => name),

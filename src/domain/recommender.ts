@@ -1,3 +1,4 @@
+import { targetError } from './brackets.ts'
 import { buildEdhrecRecommendations, excludedByOptions } from './recommendation-sources.ts'
 import { isTopThemeFavourite, slotReason } from './recommendation-scoring.ts'
 import type { EdhrecEntry, RecommendationOptions } from './recommendation-types.ts'
@@ -274,12 +275,12 @@ export type RecommendState = {
   opposingStrategies?: OpposingStrategy[]
   /** Edited answer targets for expected opponents (#565). */
   opposingAnswerTargets?: OpposingAnswerTargets
-  /** Known combos among the deck and pool; High power ranks cards that complete one higher. */
+  /** Known combos among the deck and pool; High-Power and Unlimited rank cards that complete one higher. */
   comboLinks?: ComboLink[]
 }
 
 export type ExclusionReason =
-  'illegal' | 'ignored' | 'deferred' | 'in-deck' | 'over-price-cap' | 'outside-collection'
+  'power' | 'illegal' | 'ignored' | 'deferred' | 'in-deck' | 'over-price-cap' | 'outside-collection'
 
 export type ScoredCard = {
   name: string
@@ -307,17 +308,26 @@ export type Recommendation = {
 
 type Rank = typeof rankRecommendationCards<Card>
 
+function eligiblePool(state: RecommendState, exclusions: Recommendation['exclusions']) {
+  return state.pool.filter((card) => {
+    const power = targetError(card, state.deck, state.powerTarget)
+    if (power) {
+      exclusions.push({ name: card.name, reason: 'power', detail: power })
+      return false
+    }
+    const detail = cardConstructionError(card, [], state.identity)
+    if (detail) exclusions.push({ name: card.name, reason: 'illegal', detail })
+    return !detail
+  })
+}
+
 /** Rank a prepared pool against the deck and settings. Same input, same output. */
 export function recommend(
   state: RecommendState,
   rank: Rank = rankRecommendationCards,
 ): Recommendation {
   const exclusions: Recommendation['exclusions'] = []
-  const legal = state.pool.filter((card) => {
-    const detail = cardConstructionError(card, [], state.identity)
-    if (detail) exclusions.push({ name: card.name, reason: 'illegal', detail })
-    return !detail
-  })
+  const legal = eligiblePool(state, exclusions)
   if (legal.length < 4)
     return {
       queue: [],

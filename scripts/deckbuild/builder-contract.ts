@@ -40,7 +40,7 @@ const details = z.strictObject({
 const targets = stateSchema.shape.deckTargets
 export const settingsSchema = z.strictObject({
   recommendationStyle: stateSchema.shape.recommendationStyle,
-  powerTarget: z.enum(['precon', 'upgraded', 'high']),
+  powerTarget: z.enum(['exhibition', 'precon', 'upgraded', 'high', 'unlimited']),
   maxPrice: stateSchema.shape.maxPrice,
   includeCreature: z.boolean(),
   excludeGameChangers: z.boolean(),

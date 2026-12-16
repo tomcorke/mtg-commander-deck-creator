@@ -1,3 +1,5 @@
+import { gameChanger, targetError } from './brackets.ts'
+import type { PowerTarget } from './recommendation-types.ts'
 import type { Card, DeckCard } from './card-model.ts'
 import { cardConstructionError, commanderConstructionError } from './commander-construction.ts'
 import { commanderNames } from './commander-catalog.ts'
@@ -8,14 +10,16 @@ export function recommendationDataError(
   deck: DeckCard[],
   colours: string[],
   excludeGameChangers: boolean,
+  target?: PowerTarget,
+  main = deck,
 ) {
   const construction = cardConstructionError(card, deck, colours)
   if (construction) return construction
-  if (excludeGameChangers && card.gameChanger !== false)
-    return card.gameChanger
+  if (excludeGameChangers && gameChanger(card) !== false)
+    return gameChanger(card)
       ? 'Game Changers are excluded by your recommendation settings.'
       : 'Game Changer status is unknown.'
-  return ''
+  return targetError(card, main, target)
 }
 
 export function deckDataStatus(
@@ -39,7 +43,7 @@ export function deckDataStatus(
   const unique = [...new Map(cards.map((card) => [cardDataKey(card), card])).values()]
   const warnings = unique.flatMap((card) => {
     const error = cardConstructionError(card, [], identity)
-    const policy = card.gameChanger === undefined ? 'Game Changer status is unknown.' : ''
+    const policy = gameChanger(card) === undefined ? 'Game Changer status is unknown.' : ''
     return [error, policy, ...(card.dataWarnings ?? [])]
       .filter(Boolean)
       .map((message) => ({ card, message }))

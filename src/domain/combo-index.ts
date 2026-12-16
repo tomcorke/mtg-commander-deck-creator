@@ -232,12 +232,15 @@ const winningResults = [
 export const comboWins = (results: readonly string[]) =>
   results.some((result) => winningResults.some((pattern) => pattern.test(result)))
 
+export const comboLoopsOrLocks = (results: readonly string[]) =>
+  results.some((result) => /\b(?:infinite|locks?|loops?)\b/i.test(result))
+
 /**
  * A Spellbook combo whose pieces are all in the deck or the recommendation pool, named as the app
  * names those cards. Builder state keeps these so ranking can see combos without the index (#502).
- * `wins` marks a combo whose results end the game (`comboWins`); High power weights it (#569).
+ * `wins` marks a combo whose results end the game (`comboWins`); High-Power and Unlimited weight it (#569).
  */
-export type ComboLink = { id: string; cards: string[]; wins: boolean }
+export type ComboLink = { id: string; cards: string[]; wins: boolean; loopOrLock?: boolean }
 /** Bounds the builder state: the smallest, most popular combos first. */
 export const comboLinkLimit = 300
 
@@ -272,6 +275,7 @@ export function reachableComboLinks(
       id,
       cards: [...new Set(refs.map((ref) => names.get(ref < 0 ? ~ref : ref)!))],
       wins: comboWins(results.map((result) => index.results[result])),
+      loopOrLock: comboLoopsOrLocks(results.map((result) => index.results[result])),
     }))
 }
 
@@ -293,5 +297,6 @@ export const sameComboLinks = (left: readonly ComboLink[], right: readonly Combo
     (link, position) =>
       link.id === right[position].id &&
       link.wins === right[position].wins &&
+      link.loopOrLock === right[position].loopOrLock &&
       link.cards.join('\n') === right[position].cards.join('\n'),
   )

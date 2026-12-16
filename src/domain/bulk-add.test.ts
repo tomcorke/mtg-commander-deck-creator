@@ -329,6 +329,7 @@ test('Choose lands rejects the whole plan when a kept land fails a manual Add ch
     toDeckCard(scryfall(`GC ${index}`, { game_changer: true })),
   )
   const limited = builder({
+    powerTarget: 'upgraded',
     deck: [commander, ...changers],
     excludeGameChangers: false,
     limitGameChangers: true,
@@ -529,4 +530,32 @@ test('role quotas prefer a single-role alternative over an already-completed ove
   assert.equal(analyseDeck(result.state.deck).counts.draw, 1)
   assert.ok(result.state.deck.some((c) => c.name === 'Only draw'))
   assert.ok(!result.state.deck.some((c) => c.name === overlap.name))
+})
+
+test('High-Power counts fast mana within six, including the commander and earlier batch picks', () => {
+  const queue = ['Mox Opal', 'Chrome Mox', 'Entomb', 'Mana Drain'].map((name) => card(name))
+  const deck = [
+    { ...commander, gameChanger: true },
+    ...['Ancient Tomb', 'Mox Amber', 'Displacer Kitten'].map((name) => toDeckCard(scryfall(name))),
+  ]
+  const result = apply(builder({ queue, deck, powerTarget: 'high', excludeGameChangers: false }), {
+    type: 'addBatch',
+  })
+  assert.deepEqual(names(result.state.deck.slice(deck.length)), ['Mox Opal', 'Entomb'])
+})
+test('Clash avoids automatically completing a loop, including one with the commander', () => {
+  const state = builder({
+    queue: draftPool(),
+    powerTarget: 'upgraded',
+    comboLinks: [{ id: 'a', cards: ['Leader', 'Rock 0'], wins: false, loopOrLock: true }],
+  })
+  for (const action of [
+    { type: 'addBatch' },
+    { type: 'buildStartingDeck', basics: [forest] },
+  ] as const) {
+    const result = apply(state, { ...action } as BuilderAction)
+    assert.equal(result.error, undefined)
+    assert(!names(result.state.deck).includes('Rock 0'))
+    assert(names(result.state.deck).includes('Rock 1'))
+  }
 })

@@ -12,7 +12,7 @@ import { builderAction } from './builder-action.ts'
 import { loadLandSearchCandidates } from './recommendation-actions.ts'
 import type { BuilderSettings } from '../domain/builder-state.ts'
 import { normalizeOpposingAnswerTargets } from '../domain/opposing-strategies.ts'
-import type { OpposingStrategy } from '../domain/recommendation-types.ts'
+import type { PowerTarget, OpposingStrategy } from '../domain/recommendation-types.ts'
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react'
 import {
   fetchLocalCards,
@@ -374,7 +374,7 @@ function useStartActions(state: AppState, routing: RoutingActions, remote: Remot
     state.setFirstBatchFocusPending(true)
     return remote.firstBatch(settings)
   }
-  function choosePowerTarget(target: 'precon' | 'upgraded' | 'high') {
+  function choosePowerTarget(target: PowerTarget) {
     builderAction(state, { type: 'settings', settings: { powerTarget: target } })
   }
   async function retryEdhrec() {

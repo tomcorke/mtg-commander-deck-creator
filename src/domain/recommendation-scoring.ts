@@ -1,3 +1,4 @@
+import { openPower } from './brackets.ts'
 import { hasTag } from './creature-types.ts'
 import { scryfallTypeLine } from './scryfall-type-line.ts'
 import { packageScore, typalScore } from './strategy-packages.ts'
@@ -258,7 +259,7 @@ function weightedRoleCredit(
   )
 }
 
-// App heuristic, not a bracket or a predicted win turn. Core keeps the existing role ranking.
+// App heuristic, not a bracket or a predicted win turn. Exhibition and Battlecruiser keep the existing role ranking.
 // ponytail: mana value is only a pace proxy; blind builds in #98 must calibrate card-specific value.
 function powerFitPenalty(
   card: RecommendationScoreCard,
@@ -268,6 +269,7 @@ function powerFitPenalty(
   if (
     !target ||
     target === 'precon' ||
+    target === 'exhibition' ||
     card.manaValueKnown !== true ||
     !Number.isFinite(card.manaValue) ||
     card.typeLine?.includes('Land') ||
@@ -276,15 +278,15 @@ function powerFitPenalty(
     return 0
   const utility = roles.some((role) => ['ramp', 'draw', 'removal'].includes(role))
   if (!utility && !roles.includes('wipes')) return 0
-  const threshold = (target === 'high' ? 2 : 3) + (utility ? 0 : 2)
+  const threshold = (openPower(target) ? 2 : 3) + (utility ? 0 : 2)
   const penalty = Math.min(
-    target === 'high' ? recommendationScoreFactorMaximums.powerFitPenalty : 4,
-    Math.max(0, card.manaValue! - threshold) * (target === 'high' ? 2 : 1),
+    openPower(target) ? recommendationScoreFactorMaximums.powerFitPenalty : 4,
+    Math.max(0, card.manaValue! - threshold) * (openPower(target) ? 2 : 1),
   )
   return penalty ? -penalty : 0
 }
 
-// High power treats combos as a way to win (#502). A card that alone completes a known Spellbook
+// High-Power and Unlimited treat combos as a way to win (#502). A card that alone completes a known Spellbook
 // combo with the deck gains 7 points for each combo whose results end the game and 3 for any
 // other, capped at 10 (#569). Without a game-ending combo it stops at 6, below any that wins.
 // Provider data and a heuristic result reading, not a bracket verdict.
@@ -293,7 +295,7 @@ function comboScore(
   card: RecommendationScoreCard,
   { powerTarget, comboCompletions }: RecommendationScoreContext,
 ) {
-  const completed = powerTarget === 'high' && card.name && comboCompletions?.get(card.name)
+  const completed = openPower(powerTarget) && card.name && comboCompletions?.get(card.name)
   if (!completed || !completed.total) return 0
   const points =
     completed.wins * comboPoints.win + (completed.total - completed.wins) * comboPoints.other
@@ -458,15 +460,6 @@ export const recommendationReasons: Readonly<Record<string, string>> = Object.fr
   manafixing: 'Land or mana',
 })
 
-export const preconFastMana: ReadonlySet<string> = new Set([
-  'Chrome Mox',
-  'Grim Monolith',
-  'Jeweled Lotus',
-  'Lotus Petal',
-  'Mana Crypt',
-  'Mana Vault',
-  'Mox Diamond',
-])
 export const cardText = (card: ScryfallCard) =>
   card.oracle_text ??
   card.card_faces

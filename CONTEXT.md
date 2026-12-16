@@ -53,7 +53,7 @@ Player-facing names and definitions for these terms live in `src/domain/glossary
 
 **Priority** — Theme first, Balanced, Deck needs first, or Surprise me. It changes recommendation ranking and batch composition, never construction rules.
 
-**Power** — Core, Upgraded, or High power. It selects app-specific recommendation filters and pace heuristics. Core excludes a short list of fast-mana cards; Upgraded gently favours lower-cost utility, and High does so more strongly. See [power targets](docs/domain/power-targets.md) for limits and evaluation. It is not a bracket verdict, and Core is not a preconstructed-deck power claim.
+**Power** — Exhibition, Battlecruiser, Clash, High-Power or Unlimited. The [target](docs/domain/power-targets.md) guides recommendation filters, ranking and Deck review. Only players can judge intent.
 
 **Expected opponents** — opposing strategies the player expects to face: graveyard, artifact, token, combo, big-creature or spellslinger decks. Chosen in Recommendation settings and saved with the deck. Recommendations favour cards whose rules text reads as an **answer** to a selected strategy and label them "Answers … decks"; Deck review counts answers against a heuristic target per strategy: 3 by default, editable there and saved with the deck. Answer detection is a text heuristic, not proof a card stops the strategy.
 
@@ -61,7 +61,7 @@ Player-facing names and definitions for these terms live in `src/domain/glossary
 
 **Bracket** — one of Wizards' five Commander Brackets, describing intended game experience. The app may say which bracket guidelines a deck appears to meet. It must not assign a bracket.
 
-**Game Changer** — a card on Wizards' Game Changers list. Read it from Scryfall `game_changer`.
+**Game Changer** — a card on Wizards' Game Changers list. Use Scryfall `game_changer` with the December list changes and Permanent Fast Mana subset in `src/domain/brackets.ts`.
 
 **Role** — a deck function detected by heuristics: land, ramp, card draw, targeted removal, or board wipe. **Role targets** are the player's editable counts for each role.
 
@@ -81,7 +81,7 @@ Player-facing names and definitions for these terms live in `src/domain/glossary
 
 **Deck review** and **Deck Doctor** — analysis of the current deck, and an optional flow that proposes equal-count swaps for the player to approve.
 
-**Known combo** — a combo Commander Spellbook lists whose pieces are all in the main deck; a card **one away** would complete one. Provider data from a community database, never a bracket verdict. Power changes how Deck review frames them and how recommendations treat an offer that would complete one: a note at every Power, a ranking boost only at High.
+**Known combo** — a combo Commander Spellbook lists whose pieces are all in the main deck; a card **one away** would complete one. Provider data from a community database, never a bracket verdict. Power changes how Deck review frames them and how recommendations treat an offer that would complete one: a note at every Power, a ranking boost at High-Power and Unlimited.
 
 **Set selection** — set codes the player prefers or restricts to, shown as "Sets to build from". It is not an inventory of owned cards. Older code and documents call this "collection".
 

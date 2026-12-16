@@ -43,9 +43,11 @@ export const basicReservePerFetcher = 2
 export const basicReservePerColour = 1
 /**
  * How Power tolerates lands that always enter tapped: a score penalty against a role worth 1, and
- * the most such nonbasics the deck may hold. Core is tolerant, Upgraded moderate, High strict.
+ * the most such nonbasics the deck may hold. Exhibition and Battlecruiser are tolerant, Clash moderate, High-Power and Unlimited strict.
  */
 export const tappedTolerance: Record<PowerTarget, { penalty: number; cap: number }> = {
+  exhibition: { penalty: 0.05, cap: 10 },
+  unlimited: { penalty: 0.6, cap: 1 },
   precon: { penalty: 0.1, cap: 8 },
   upgraded: { penalty: 0.3, cap: 4 },
   high: { penalty: 0.6, cap: 1 },

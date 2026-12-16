@@ -300,14 +300,14 @@ async function styleAndResume(page: Page, requests: string[], label: string) {
     'Choose sets to build from',
   )
   await page.screenshot({ path: join(screenshotDir, `${label}-style.png`), fullPage: true })
-  await press(page, page.getByRole('button', { name: /^Casual/ }))
+  await press(page, page.getByRole('button', { name: /^2 · Battlecruiser/ }))
   await batch(page)
   assert.deepEqual(await preferences(page), {
     powerTarget: 'precon',
     recommendationStyle: 'thematic',
     excludeGameChangers: true,
     excludeTutors: true,
-    excludeExtraTurns: true,
+    excludeExtraTurns: false,
     excludeUnreleased: true,
   })
   await checkGuide(page)
@@ -375,10 +375,10 @@ async function skipAndReload(context: BrowserContext) {
   await page.getByRole('heading', { name: 'How do you want to play?' }).waitFor()
   assert.equal(await page.locator('.card-offer').count(), 0, 'Reload stays on the style step')
   assert.equal(await summary.textContent(), 'Play style: not chosen yet')
-  await press(page, page.getByRole('button', { name: /^Upgraded/ }))
+  await press(page, page.getByRole('button', { name: /^3 · Clash/ }))
   await batch(page)
   assert.equal(await page.locator('.play-style-step').count(), 0)
-  assert.match((await summary.textContent()) ?? '', /^Balanced · Upgraded · /)
+  assert.match((await summary.textContent()) ?? '', /^Balanced · Clash · /)
   const { state } = await currentDraft(page)
   assert.ok(!state.firstBatchPending && !state.playStylePending)
   await page.close()

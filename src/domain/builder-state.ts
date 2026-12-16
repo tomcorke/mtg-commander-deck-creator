@@ -47,6 +47,7 @@ import { addCardSearchCards } from './card-search.ts'
 import { remainingDeckBudget } from './deck-price.ts'
 import { boardCounts, planStartingDeck, removeBulkAdded, type BulkAddRecord } from './bulk-add.ts'
 import { buildRecommendationContext } from './recommendation-context.ts'
+import { completesPair } from './brackets.ts'
 import type { ComboLink } from './combo-index.ts'
 import {
   commitDecisionRecord,
@@ -155,7 +156,7 @@ export type BuilderState = {
   priceCappedFavourites: Card[]
   /**
    * Known combos among the deck and pool, set by the app when combo data loads or the pool
-   * changes. Never re-ranks on its own; High power scores the next ranking with it (#502).
+   * changes. Never re-ranks on its own; High-Power and Unlimited score the next ranking with it (#502).
    */
   comboLinks: ComboLink[]
 }
@@ -438,6 +439,8 @@ function decision(
       state[board],
       state.commanderDetails?.colours ?? [],
       excludesGameChangers(state),
+      state.powerTarget,
+      state.deck,
     )
     if (error) return { state, fetchRequests: [], error: `${card.name}: ${error}` }
   }
@@ -558,6 +561,8 @@ function addSetAside(state: BuilderState, lifted: BuilderState, card: Card): Bui
     state[board],
     state.commanderDetails?.colours ?? [],
     excludesGameChangers(state),
+    state.powerTarget,
+    state.deck,
   )
   if (error) return invalid(state, `${card.name}: ${error}`)
   return {
@@ -797,7 +802,14 @@ function applyAddGuidanceOrAddCollection(
   const error =
     action.type === 'addCollection'
       ? cardConstructionError(added, state[board], identity)
-      : recommendationDataError(added, state[board], identity, excludesGameChangers(state))
+      : recommendationDataError(
+          added,
+          state[board],
+          identity,
+          excludesGameChangers(state),
+          state.powerTarget,
+          state.deck,
+        )
   return error
     ? invalid(state, `${added.name}: ${error}`)
     : done({
@@ -850,6 +862,7 @@ function applyAddBasics(
       deck,
       identity,
       excludesGameChangers({ ...state, deck }),
+      state.powerTarget,
     )
     if (error) return invalid(state, `${added.name}: ${error}`)
     deck.push(added)
@@ -942,10 +955,6 @@ function applyDoctorApply(
 ): BuilderActionResult {
   const identity = state.commanderDetails?.colours ?? []
   try {
-    for (const card of action.additions) {
-      const error = recommendationDataError(card, [], identity, excludesGameChangers(state))
-      if (error) return invalid(state, error)
-    }
     const result = applyDeckDoctorSwapPlan({
       ...action,
       deck: state.deck,
@@ -953,6 +962,21 @@ function applyDoctorApply(
       commanderCount: commanderNames(state.commander).length,
       commanderColours: identity,
     })
+    const planned = result.deck.filter(
+      (card) => !action.additions.some((add) => add.name === card.name),
+    )
+    for (const card of action.additions) {
+      const error = recommendationDataError(
+        card,
+        [],
+        identity,
+        excludesGameChangers({ ...state, deck: planned }),
+        state.powerTarget,
+        planned,
+      )
+      if (error) return invalid(state, error)
+      planned.push(card)
+    }
     return done({
       ...state,
       deck: result.deck,
@@ -1030,6 +1054,10 @@ function applyAddBatch(state: BuilderState): BuilderActionResult {
   const skipped: string[] = []
   for (const card of batch) {
     if (next.decisions[card.name]) continue
+    if (completesPair(card, next.deck, next.powerTarget, next.comboLinks)) {
+      skipped.push(card.name + ' would complete a two-card combo. Review it individually.')
+      continue
+    }
     const result = decision(next, { type: 'decide', card, decision: 'add' })
     if (result.error) skipped.push(result.error)
     else {
