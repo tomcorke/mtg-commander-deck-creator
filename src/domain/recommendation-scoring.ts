@@ -1,4 +1,4 @@
-import { openPower } from './brackets.ts'
+import { basePower, openPower } from './brackets.ts'
 import { hasTag } from './creature-types.ts'
 import { scryfallTypeLine } from './scryfall-type-line.ts'
 import { packageScore, typalScore } from './strategy-packages.ts'
@@ -268,8 +268,8 @@ function powerFitPenalty(
 ) {
   if (
     !target ||
-    target === 'precon' ||
-    target === 'exhibition' ||
+    basePower(target) === 'precon' ||
+    basePower(target) === 'exhibition' ||
     card.manaValueKnown !== true ||
     !Number.isFinite(card.manaValue) ||
     card.typeLine?.includes('Land') ||

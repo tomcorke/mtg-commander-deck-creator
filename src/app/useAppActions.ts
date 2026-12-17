@@ -12,6 +12,7 @@ import { builderAction } from './builder-action.ts'
 import { loadLandSearchCandidates } from './recommendation-actions.ts'
 import type { BuilderSettings } from '../domain/builder-state.ts'
 import { normalizeOpposingAnswerTargets } from '../domain/opposing-strategies.ts'
+import { filterSettings } from '../domain/brackets.ts'
 import type { PowerTarget, OpposingStrategy } from '../domain/recommendation-types.ts'
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react'
 import {
@@ -375,7 +376,7 @@ function useStartActions(state: AppState, routing: RoutingActions, remote: Remot
     return remote.firstBatch(settings)
   }
   function choosePowerTarget(target: PowerTarget) {
-    builderAction(state, { type: 'settings', settings: { powerTarget: target } })
+    builderAction(state, { type: 'settings', settings: filterSettings(target) })
   }
   async function retryEdhrec() {
     if (

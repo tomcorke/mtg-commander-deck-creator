@@ -57,7 +57,7 @@ Player-facing names and definitions for these terms live in `src/domain/glossary
 
 **Expected opponents** — opposing strategies the player expects to face: graveyard, artifact, token, combo, big-creature or spellslinger decks. Chosen in Recommendation settings and saved with the deck. Recommendations favour cards whose rules text reads as an **answer** to a selected strategy and label them "Answers … decks"; Deck review counts answers against a heuristic target per strategy: 3 by default, editable there and saved with the deck. Answer detection is a text heuristic, not proof a card stops the strategy.
 
-**Exclusions** — independent recommendation filters for Game Changers, tutors, extra turns, and unreleased cards. Tutor, extra-turn, and release filters are player preferences, not bracket limits. Game Changer counts have official bracket limits; see [format policy](../mtg-knowledge-base/knowledge/topics/commander/format-policy.md). These filters do not verify a bracket.
+**Exclusions** — recommendation filters for Game Changers, Permanent Fast Mana, mass land denial, extra turns and known two-card combos. Loosening a bracket limit switches Power to Custom. Tutor, blanket extra-turn and release exclusions are separate preferences. These filters cannot verify intent or assign a bracket.
 
 **Bracket** — one of Wizards' five Commander Brackets, describing intended game experience. The app may say which bracket guidelines a deck appears to meet. It must not assign a bracket.
 
@@ -81,7 +81,7 @@ Player-facing names and definitions for these terms live in `src/domain/glossary
 
 **Deck review** and **Deck Doctor** — analysis of the current deck, and an optional flow that proposes equal-count swaps for the player to approve.
 
-**Known combo** — a combo Commander Spellbook lists whose pieces are all in the main deck; a card **one away** would complete one. Provider data from a community database, never a bracket verdict. Power changes how Deck review frames them and how recommendations treat an offer that would complete one: a note at every Power, a ranking boost at High-Power and Unlimited.
+**Known combo** — a combo Commander Spellbook lists whose pieces are all in the main deck; a card **one away** would complete one. Provider data from a community database, never a bracket verdict. Power changes how Deck review frames them and how recommendations treat an offer that would complete one: a note on visible offers, an exclusion for detected two-card loops, locks and wins in Brackets 1?3, and a ranking boost at High-Power and Unlimited.
 
 **Set selection** — set codes the player prefers or restricts to, shown as "Sets to build from". It is not an inventory of owned cards. Older code and documents call this "collection".
 

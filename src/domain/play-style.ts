@@ -1,7 +1,7 @@
 import { brackets, targets, guidance, gameChanger } from './brackets.ts'
 import type { PowerTarget, RecommendationStyle } from '../recommendations.ts'
 
-export type PlayStyle = 'casual' | Exclude<PowerTarget, 'precon'>
+export type PlayStyle = 'casual' | Exclude<PowerTarget, 'precon' | object>
 export type PlayStyleSettings = {
   powerTarget: PowerTarget
   recommendationStyle: RecommendationStyle

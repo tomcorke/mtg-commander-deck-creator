@@ -1,5 +1,5 @@
 import { targets, brackets, guidance } from './brackets.ts'
-import type { OpposingStrategy, PowerTarget, RecommendationStyle } from './recommendation-types.ts'
+import type { OpposingStrategy, Bracket, RecommendationStyle } from './recommendation-types.ts'
 
 /**
  * The one source for the app's player-facing terms: role labels, Priority and Power options,
@@ -199,7 +199,7 @@ export const powerTerms = Object.fromEntries(
       bracketHint: 'Bracket ' + (index + 1),
     },
   ]),
-) as Record<PowerTarget, GlossaryEntry & { bracketHint: string }>
+) as Record<Bracket, GlossaryEntry & { bracketHint: string }>
 
 /** App concepts named in the builder. */
 export const appTerms = {

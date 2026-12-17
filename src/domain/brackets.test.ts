@@ -1,6 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  filterSettings,
+  editFilters,
+  powerChoice,
+  powerFilters,
+  isPowerTarget,
   gameChanger,
   targetError,
   permanentFastMana,
@@ -76,4 +81,45 @@ test('screening distinguishes exceptions, limited denial and explicit multiple t
       'upgraded',
     ),
   )
+})
+
+test('bracket limits follow Power and relaxing any required filter keeps the rest in Custom', () => {
+  assert.equal(filterSettings('precon').excludeGameChangers, true)
+  assert.equal(filterSettings('upgraded').limitGameChangers, true)
+  assert.deepEqual(powerFilters('high'), {
+    total: 6,
+    fast: 3,
+    denial: true,
+    turns: false,
+    pairs: false,
+  })
+  for (const target of targets) {
+    const original = powerFilters(target)
+    for (const [key, value] of Object.entries(original)) {
+      if (value === null || value === false) continue
+      const filters = { ...original, [key]: value === true ? false : null }
+      const settings = editFilters(target, filters)
+      const saved = JSON.parse(JSON.stringify(settings.powerTarget))
+      assert(isPowerTarget(saved))
+      assert.equal(powerChoice(saved), 'custom')
+      assert.deepEqual(powerFilters(saved), filters)
+    }
+  }
+})
+test('Custom releases the selected cap without relaxing other filters or restoring a bracket', () => {
+  const settings = editFilters('upgraded', { ...powerFilters('upgraded'), total: null })
+  assert.equal(settings.limitGameChangers, false)
+  const card = { name: 'Entomb' }
+  assert.equal(targetError(card, [card, card, card], settings.powerTarget), '')
+  assert(targetError({ name: 'Chrome Mox' }, [], settings.powerTarget))
+  assert(targetError({ name: 'Armageddon' }, [], settings.powerTarget))
+  assert.equal(
+    powerChoice(editFilters(settings.powerTarget, powerFilters('upgraded')).powerTarget),
+    'custom',
+  )
+  assert.equal(
+    powerChoice(editFilters('high', { ...powerFilters('high'), total: 3 }).powerTarget),
+    'high',
+  )
+  assert(!isPowerTarget({ base: 'precon', custom: false, filters: powerFilters('unlimited') }))
 })

@@ -1,4 +1,4 @@
-import { targetError } from './brackets.ts'
+import { completesPair, targetError } from './brackets.ts'
 import { buildEdhrecRecommendations, excludedByOptions } from './recommendation-sources.ts'
 import { isTopThemeFavourite, slotReason } from './recommendation-scoring.ts'
 import type { EdhrecEntry, RecommendationOptions } from './recommendation-types.ts'
@@ -309,8 +309,15 @@ export type Recommendation = {
 type Rank = typeof rankRecommendationCards<Card>
 
 function eligiblePool(state: RecommendState, exclusions: Recommendation['exclusions']) {
+  const pieces = state.deck.length
+    ? state.deck
+    : commanderNames(state.commander).map((name) => ({ name }))
   return state.pool.filter((card) => {
-    const power = targetError(card, state.deck, state.powerTarget)
+    const power =
+      targetError(card, state.deck, state.powerTarget) ||
+      (completesPair(card, pieces, state.powerTarget, state.comboLinks)
+        ? 'Completes a known two-card loop, lock or win.'
+        : '')
     if (power) {
       exclusions.push({ name: card.name, reason: 'power', detail: power })
       return false

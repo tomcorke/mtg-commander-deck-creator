@@ -1,4 +1,5 @@
-import { gameChanger, targetError } from './brackets.ts'
+import type { ComboLink } from './combo-index.ts'
+import { completesPair, gameChanger, targetError } from './brackets.ts'
 import type { PowerTarget } from './recommendation-types.ts'
 import type { Card, DeckCard } from './card-model.ts'
 import { cardConstructionError, commanderConstructionError } from './commander-construction.ts'
@@ -12,6 +13,7 @@ export function recommendationDataError(
   excludeGameChangers: boolean,
   target?: PowerTarget,
   main = deck,
+  links?: ComboLink[],
 ) {
   const construction = cardConstructionError(card, deck, colours)
   if (construction) return construction
@@ -19,6 +21,8 @@ export function recommendationDataError(
     return gameChanger(card)
       ? 'Game Changers are excluded by your recommendation settings.'
       : 'Game Changer status is unknown.'
+  if (completesPair(card, main, target, links))
+    return 'Completes a known two-card loop, lock or win.'
   return targetError(card, main, target)
 }
 

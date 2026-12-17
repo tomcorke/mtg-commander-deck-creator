@@ -1,4 +1,3 @@
-import { openPower } from '../domain/brackets.ts'
 import { builderAction, type AppActionContext } from './builder-action.ts'
 import { deckCommanders, landFillCandidates, selectedThemes } from '../domain/bulk-add.ts'
 import { landSearchReason } from '../domain/land-plan.ts'
@@ -1122,11 +1121,8 @@ export async function start(
     }
   const pendingLocal: PendingLocalQuery[] = []
   deps = { ...deps, pendingLocal }
-  // High-Power and Unlimited wait for combo data alongside the pool for ranking. Notes at
-  // other Powers come from useComboLinksEffect once the data loads.
-  const comboIndex: Promise<ComboIndex | null> | undefined = openPower(deps.powerTarget)
-    ? deps.loadComboIndex?.().catch(() => null)
-    : undefined
+  // Use the same bounded wait for pair exclusions and combo ranking.
+  const comboIndex = deps.prepareFirstBatch ? undefined : deps.loadComboIndex?.().catch(() => null)
   const reset = resetRecommendationState(deps, preserveDeck, progress, chosen)
   try {
     const loaded = await loadCommanderCards(deps, chosen)

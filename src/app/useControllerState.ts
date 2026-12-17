@@ -178,7 +178,6 @@ export function useControllerState(
     excludeGameChangers:
       builder.excludeGameChangers ||
       (builder.limitGameChangers && gameChangersAtLimit(builder.deck)),
-    excludeGameChangersSetting: builder.excludeGameChangers,
   }
   const currentDeckState = usePlayStylePending(
     useOpposingStrategies(

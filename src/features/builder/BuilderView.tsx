@@ -636,6 +636,7 @@ export function BuilderView({ model }: { model: BuilderViewModel }) {
               model.excludeGameChangers,
               model.powerTarget,
               model.deck,
+              model.comboLinks,
             )
           }
           toSideboard={toSideboard}
@@ -947,6 +948,7 @@ export function BuilderView({ model }: { model: BuilderViewModel }) {
                         model.excludeGameChangers,
                         model.powerTarget,
                         model.deck,
+                        model.comboLinks,
                       ),
                   ).length
                 }
@@ -990,6 +992,7 @@ export function BuilderView({ model }: { model: BuilderViewModel }) {
                     model.excludeGameChangers,
                     model.powerTarget,
                     model.deck,
+                    model.comboLinks,
                   )
                   return (
                     <article

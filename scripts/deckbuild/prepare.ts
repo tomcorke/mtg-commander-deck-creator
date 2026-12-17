@@ -2,7 +2,11 @@ import { execFileSync } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { z } from 'zod'
-import { applyBuilderAction, createBuilderState } from '../../src/domain/builder-state.ts'
+import {
+  type BuilderState,
+  applyBuilderAction,
+  createBuilderState,
+} from '../../src/domain/builder-state.ts'
 import { builderPoolKey } from '../../src/domain/builder-settings.ts'
 import { initialStateSchema, settingsSchema } from './builder-contract.ts'
 import { specSchema } from './completed-review.ts'
@@ -32,7 +36,7 @@ export function prepareBuild(input: unknown): Pins {
     throw new Error('Explicit maxPrice must match spec perCardCap')
   const names = recipe.pool.map((card) => card.name.toLowerCase())
   if (new Set(names).size !== names.length) throw new Error('Duplicate prepared pool names')
-  let state = { ...createBuilderState(recipe.today, recipe.seed), ...recipe.settings }
+  let state: BuilderState = { ...createBuilderState(recipe.today, recipe.seed), ...recipe.settings }
   const selected = applyBuilderAction(state, {
     type: 'commanders',
     cards: commanders,

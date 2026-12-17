@@ -24,7 +24,8 @@ import {
   type LandRoleMatch,
 } from './land-roles.ts'
 import { creatureTypeForTheme } from './creature-types.ts'
-import type { PowerTarget } from './recommendation-types.ts'
+import { basePower } from './brackets.ts'
+import type { Bracket, PowerTarget } from './recommendation-types.ts'
 import { withinPriceCap } from './recommendation-tuning.ts'
 
 /*
@@ -45,7 +46,7 @@ export const basicReservePerColour = 1
  * How Power tolerates lands that always enter tapped: a score penalty against a role worth 1, and
  * the most such nonbasics the deck may hold. Exhibition and Battlecruiser are tolerant, Clash moderate, High-Power and Unlimited strict.
  */
-export const tappedTolerance: Record<PowerTarget, { penalty: number; cap: number }> = {
+export const tappedTolerance: Record<Bracket, { penalty: number; cap: number }> = {
   exhibition: { penalty: 0.05, cap: 10 },
   unlimited: { penalty: 0.6, cap: 1 },
   precon: { penalty: 0.1, cap: 8 },
@@ -483,7 +484,7 @@ class LandPlanner<T extends PlanCard> {
     this.capLeft = Math.max(0, this.cap - nonbasicLands(deck))
     this.basicsHeld = deck.filter((card) => isLandCard(card) && isBasicLand(card)).length
     this.fetchers = deck.filter(fetchesBasics).length
-    this.tolerance = tappedTolerance[input.power]
+    this.tolerance = tappedTolerance[basePower(input.power)]
     this.remaining = input.remainingBudget ?? null
     this.tappedLeft =
       this.tolerance.cap - nonbasicLands(deck, (card) => entersTapped(card) === 'always')

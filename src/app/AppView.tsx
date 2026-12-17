@@ -217,8 +217,6 @@ function RecommendationSettingsView({ state, actions, builderData }: AppViewProp
       ownershipMode={state.ownershipMode}
       ownedCardList={state.ownedCardList}
       openOwnedCards={() => actions.openModal('owned-cards')}
-      excludeGameChangers={state.excludeGameChangersSetting}
-      limitGameChangers={state.limitGameChangers}
       excludeTutors={state.excludeTutors}
       excludeExtraTurns={state.excludeExtraTurns}
       excludeUnreleased={state.excludeUnreleased}

@@ -40,7 +40,8 @@ import {
 } from '../recommendations.ts'
 
 import { focusedRecommendations, withinPriceCap } from '../domain/recommendation-tuning.ts'
-import { powerLabels, priorityLabels } from '../domain/glossary.ts'
+import { powerName, powerFilters } from '../domain/brackets.ts'
+import { priorityLabels } from '../domain/glossary.ts'
 import type { PowerTarget } from '../domain/recommendation-types.ts'
 import { setPickerRows } from '../domain/set-picker.ts'
 import { buildRecommendationContext } from '../domain/recommendation-context.ts'
@@ -158,6 +159,8 @@ function healthSuggestionCards(deps: BuilderDataDeps, missingHealthRoles: string
                 commanderDetails?.colours ?? [],
                 deps.excludeGameChangers,
                 deps.powerTarget,
+                deck,
+                deps.comboLinks,
               ) &&
               rolesForCard(card).some((role) => missingHealthRoles.includes(role)) &&
               cards.findIndex((item) => item.name === card.name) === index,
@@ -424,6 +427,8 @@ function themeAlternativeFinder(deps: BuilderDataDeps, batch: Card[]) {
       // The same Game Changer test the builder's Add applies.
       deps.excludeGameChangers || (deps.limitGameChangers && gameChangersAtLimit(deps.deck)),
       deps.powerTarget,
+      deps.deck,
+      deps.comboLinks,
     )
   const later = setAsideCards({
     // Entries the current pool or price cap left out stay off, as they do for the queue.
@@ -655,6 +660,24 @@ function expectedOpponentsSummary(value: unknown) {
   return expected.length ? [`Expecting ${expected.map(opposingStrategyLabel).join(', ')}`] : []
 }
 
+function exclusionCount(
+  power: PowerTarget,
+  tutors: boolean,
+  extraTurns: boolean,
+  unreleased: boolean,
+) {
+  const limits = powerFilters(power ?? 'unlimited')
+  return [
+    limits.total !== null,
+    limits.fast !== null,
+    limits.denial,
+    limits.turns,
+    limits.pairs,
+    tutors,
+    extraTurns,
+    unreleased,
+  ].filter(Boolean).length
+}
 function buildSettingsSummary(deps: BuilderDataDeps) {
   const {
     recommendationStyle,
@@ -670,13 +693,13 @@ function buildSettingsSummary(deps: BuilderDataDeps) {
   } = deps
   const recommendationStyleLabel =
     priorityLabels[recommendationStyle as keyof typeof priorityLabels]
-  const powerTargetLabel = powerLabels[powerTarget as PowerTarget]
-  const excludedRecommendations = [
-    excludeGameChangers && 'Game Changers',
-    excludeTutors && 'tutors',
-    excludeExtraTurns && 'extra turns',
-    excludeUnreleased && 'unreleased',
-  ].filter((value): value is string => Boolean(value))
+  const powerTargetLabel = powerName(powerTarget as PowerTarget)
+  const excludedRecommendations = exclusionCount(
+    powerTarget,
+    excludeTutors,
+    excludeExtraTurns,
+    excludeUnreleased,
+  )
   const collectionSummary =
     collectionSets.length && collectionMode !== 'none'
       ? `${collectionMode === 'only' ? 'Only' : 'Prefer'} selected sets`
@@ -698,9 +721,7 @@ function buildSettingsSummary(deps: BuilderDataDeps) {
     collectionSummary,
     ...expectedOpponentsSummary(deps.opposingStrategies),
     ...(ownership === 'ignore' ? [] : [ownership === 'only' ? 'Owned only' : 'Prefer owned']),
-    excludedRecommendations.length
-      ? `${excludedRecommendations.length} exclusions`
-      : 'No exclusions',
+    excludedRecommendations ? `${excludedRecommendations} exclusions` : 'No exclusions',
   ].join(' · ')
   const recommendationQueryKey = JSON.stringify([
     deps.commander,
