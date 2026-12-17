@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { mockProviderClock } from '../fixtures/provider-clock.ts'
 import { spawnSync } from 'node:child_process'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -120,6 +121,7 @@ test('provider preparation emits executable pins and replays offline through the
 })
 
 test('app pool prepares multiple shared sources, refreshes changed settings, and replays offline', async (t) => {
+  mockProviderClock(t)
   const root = await directory(t)
   const { pool: _, ...input } = recipe()
   const urls: string[] = []
@@ -219,6 +221,7 @@ test('app pool prepares multiple shared sources, refreshes changed settings, and
 })
 
 test('app pool collection pagination records failures and preserves offline replay', async (t) => {
+  mockProviderClock(t)
   const root = await directory(t)
   const { pool: _, ...input } = recipe()
   input.spec.constraints.allowedSets = ['tst']
@@ -250,6 +253,7 @@ test('app pool collection pagination records failures and preserves offline repl
 })
 
 test('app pool retains EDHREC failure fallback and commander-mechanic discovery', async (t) => {
+  mockProviderClock(t)
   const root = await directory(t)
   const { pool: _, ...input } = recipe()
   const queries: string[] = []
@@ -293,6 +297,7 @@ test('app pool retains EDHREC failure fallback and commander-mechanic discovery'
 })
 
 test('app pool bounds endless collection pagination without committing a partial queue', async (t) => {
+  mockProviderClock(t)
   const root = await directory(t)
   const input = recipe()
   input.spec.constraints.allowedSets = ['tst']
@@ -425,6 +430,7 @@ const searchResponse = (data: ScryfallCard[], has_more = false) =>
   new Response(JSON.stringify({ data, has_more, total_cards: data.length }))
 
 test('search pool pages prepare executable pins with shared filters and offline replay', async (t) => {
+  mockProviderClock(t)
   const root = await directory(t)
   const input = searchRecipe()
   input.spec.constraints.allowedSets.push('tst')
@@ -484,6 +490,7 @@ test('search pool pages prepare executable pins with shared filters and offline 
 })
 
 test('search pool failures, empty results and truncation remain replayable without partial pins', async (t) => {
+  mockProviderClock(t)
   const root = await directory(t)
   for (const [fetcher, expected] of [
     [async () => searchResponse([], true), 'limit'],
@@ -508,6 +515,7 @@ test('search pool failures, empty results and truncation remain replayable witho
 })
 
 test('search page bounds default to 20 and permit exactly 38 pages with offline replay', async (t) => {
+  mockProviderClock(t)
   for (const [maxPages, hasMore, expectedPages] of [
     [undefined, true, 20],
     [38, true, 38],
@@ -516,12 +524,12 @@ test('search page bounds default to 20 and permit exactly 38 pages with offline 
     const root = await directory(t)
     const input = searchRecipe()
     const pages: number[] = []
-    let calls = 0
+    const dispatches: number[] = []
     const result = await recordPreparation(
       root,
       { ...input, poolSearch: { ...input.poolSearch, maxPages } },
       async (url, init) => {
-        calls++
+        dispatches.push(Date.now())
         if (init?.body) return response([raw])(url, init)
         const page = Number(new URL(String(url)).searchParams.get('page'))
         pages.push(page)
@@ -532,14 +540,15 @@ test('search page bounds default to 20 and permit exactly 38 pages with offline 
       pages,
       Array.from({ length: expectedPages }, (_, i) => i + 1),
     )
-    assert.equal(calls, expectedPages + 1)
+    assert.equal(dispatches.length, expectedPages + 1)
+    assert.ok(dispatches.slice(1).every((time, i) => time - dispatches[i] === 1000))
     assert.equal(result.status, hasMore ? 'limit' : 'ready')
     if (result.status === 'limit') assert.equal(result.detail, 'pool-pages')
     assert.equal('pins' in result, !hasMore)
     const manifest = JSON.parse(
       await readFile(join(root, 'manifests', `${result.manifest}.json`), 'utf8'),
     )
-    assert.equal(manifest.entries.length, calls)
+    assert.equal(manifest.entries.length, dispatches.length)
     assert.equal(manifest.pins.initialState.poolSearch.maxPages, expectedPages)
     t.mock.method(globalThis, 'fetch', () => {
       throw new Error('Network forbidden')
