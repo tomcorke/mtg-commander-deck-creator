@@ -13,7 +13,16 @@ export type DeferredCard<T> = {
   later?: boolean
 }
 export type EdhrecThemeCount = { count: number; slug: string; value: string }
-export type PowerTarget = 'exhibition' | 'precon' | 'upgraded' | 'high' | 'unlimited'
+export type Bracket = 'exhibition' | 'precon' | 'upgraded' | 'high' | 'unlimited'
+export type PowerFilters = {
+  total: number | null
+  fast: number | null
+  denial: boolean
+  turns: boolean
+  pairs: boolean
+}
+// Keep the original pace preference when editing individual exclusions.
+export type PowerTarget = Bracket | { base: Bracket; custom: boolean; filters: PowerFilters }
 export type RecommendationStyle = 'thematic' | 'fun' | 'balanced' | 'competitive'
 
 export function normalizeRecommendationStyle(value: unknown): RecommendationStyle {

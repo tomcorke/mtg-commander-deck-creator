@@ -1,5 +1,5 @@
 import type { ComboLink } from './combo-index.ts'
-import type { PowerTarget } from './recommendation-types.ts'
+import type { Bracket, PowerFilters, PowerTarget } from './recommendation-types.ts'
 
 // Persisted IDs precon and upgraded remain compatible with existing decks.
 // https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026
@@ -39,11 +39,66 @@ export const brackets = {
     fast: Infinity,
     intent: 'Prioritise winning from any position. This includes cEDH.',
   },
-} satisfies Record<PowerTarget, unknown>
-export const targets = Object.keys(brackets) as PowerTarget[]
-export const openPower = (target?: PowerTarget) => target === 'high' || target === 'unlimited'
+} satisfies Record<Bracket, unknown>
+export const targets = Object.keys(brackets) as Bracket[]
+export const basePower = (target: PowerTarget) =>
+  typeof target === 'string' ? target : target.base
+export const powerChoice = (target: PowerTarget) =>
+  typeof target === 'object' && target.custom ? 'custom' : basePower(target)
+export const openPower = (target?: PowerTarget) =>
+  !!target && ['high', 'unlimited'].includes(basePower(target))
+
+export function powerFilters(target: PowerTarget): PowerFilters {
+  if (typeof target === 'object') return target.filters
+  const { total, fast } = brackets[target]
+  return {
+    total: Number.isFinite(total) ? total : null,
+    fast: Number.isFinite(fast) ? fast : null,
+    denial: target !== 'unlimited',
+    turns: !openPower(target),
+    pairs: !openPower(target),
+  }
+}
+export function filterSettings(powerTarget: PowerTarget) {
+  const { total } = powerFilters(powerTarget)
+  return { powerTarget, excludeGameChangers: total === 0, limitGameChangers: total === 3 }
+}
+export function editFilters(target: PowerTarget, filters: PowerFilters, custom = false) {
+  const base = basePower(target)
+  const required = powerFilters(base)
+  const relaxed =
+    (filters.total ?? Infinity) > (required.total ?? Infinity) ||
+    (filters.fast ?? Infinity) > (required.fast ?? Infinity) ||
+    (required.denial && !filters.denial) ||
+    (required.turns && !filters.turns) ||
+    (required.pairs && !filters.pairs)
+  return filterSettings({
+    base,
+    filters,
+    custom: custom || powerChoice(target) === 'custom' || relaxed,
+  })
+}
+export function isPowerTarget(value: unknown): value is PowerTarget {
+  if (typeof value === 'string') return targets.includes(value as Bracket)
+  if (!value || typeof value !== 'object') return false
+  const { base, custom, filters } = value as Exclude<PowerTarget, string>
+  return (
+    targets.includes(base) &&
+    typeof custom === 'boolean' &&
+    !!filters &&
+    [0, 3, 6, null].includes(filters.total) &&
+    [0, 3, null].includes(filters.fast) &&
+    [filters.denial, filters.turns, filters.pairs].every((v) => typeof v === 'boolean') &&
+    (custom || powerChoice(editFilters(base, filters).powerTarget) !== 'custom')
+  )
+}
+export const powerName = (target: PowerTarget) =>
+  powerChoice(target) === 'custom' ? 'Custom' : brackets[basePower(target)].name
+
 export function guidance(target: PowerTarget) {
-  const { turns, total, fast } = brackets[target]
+  if (powerChoice(target) === 'custom')
+    return 'Custom recommendation filters are active. No bracket selected.'
+  const { turns, total, fast } = brackets[basePower(target)]
   if (!turns) return 'Games can end on any turn. No additional bracket restrictions.'
   const games = total
     ? 'Up to ' +
@@ -120,18 +175,19 @@ export const multipleTurns = (card: SignalCard) =>
   /\b(?:takes?|gets?) (?:two|three|[2-9]|\d{2,}) extra turns\b/i.test(card.detail ?? '')
 export function targetError(card: SignalCard, deck: SignalCard[], target?: PowerTarget) {
   if (!target || target === 'unlimited') return ''
-  const { fast, total, name } = brackets[target]
-  if (permanentFastMana(card) && deck.filter(permanentFastMana).length >= fast)
+  const { fast, total, denial, turns } = powerFilters(target)
+  const name = powerName(target)
+  if (permanentFastMana(card) && fast !== null && deck.filter(permanentFastMana).length >= fast)
     return name + ' allows ' + fast + ' Permanent Fast Mana cards.'
-  if (gameChanger(card) && deck.filter(gameChanger).length >= total)
+  if (gameChanger(card) && total !== null && deck.filter(gameChanger).length >= total)
     return name + ' allows ' + total + ' Game Changers.'
-  if (massDenial(card)) return 'Possible mass land denial falls outside ' + name + ' guidance.'
-  if (!openPower(target) && (multipleTurns(card) || (extraTurn(card) && deck.some(extraTurn))))
+  if (denial && massDenial(card))
+    return 'Possible mass land denial falls outside ' + name + ' guidance.'
+  if (turns && (multipleTurns(card) || (extraTurn(card) && deck.some(extraTurn))))
     return 'Check extra turns. ' + name + ' expects at most one intentional extra turn.'
   return ''
 }
 
-/** Avoid automatically choosing a known pair. Individual offers still let players judge intent. */
 export function completesPair(
   card: SignalCard,
   deck: SignalCard[],
@@ -140,7 +196,7 @@ export function completesPair(
 ) {
   return (
     target !== undefined &&
-    !openPower(target) &&
+    powerFilters(target).pairs &&
     links.some(
       (link) =>
         link.cards.length === 2 &&

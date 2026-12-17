@@ -1,4 +1,10 @@
-import { targets } from '../../domain/brackets.ts'
+import {
+  targets,
+  powerChoice,
+  powerFilters,
+  editFilters,
+  powerName,
+} from '../../domain/brackets.ts'
 import type { BuilderSettings } from '../../domain/builder-state.ts'
 import { type Dispatch, type SetStateAction, useEffect } from 'react'
 import { useDialogFocus } from '../../shared/hooks.ts'
@@ -22,6 +28,8 @@ import type { CollectionMode, RecommendationStyle } from '../../recommendations.
 import {
   opposingStrategies,
   type PowerTarget,
+  type Bracket,
+  type PowerFilters,
   type OpposingStrategy,
 } from '../../domain/recommendation-types.ts'
 import {
@@ -31,6 +39,121 @@ import {
   type OwnedCardList,
   type OwnershipMode,
 } from '../../domain/owned-cards.ts'
+
+const filterRows = [
+  [
+    'total',
+    0,
+    'exclude-game-changers',
+    'Exclude Game Changers',
+    formatTerms.gameChanger.definition,
+  ],
+  [
+    'total',
+    3,
+    'limit-game-changers',
+    'Limit to 3 Game Changers',
+    'Stop recommending Game Changers once the main deck has three.',
+  ],
+  [
+    'total',
+    6,
+    'limit-six',
+    'Limit to 6 Game Changers',
+    'Stop recommending Game Changers once the main deck has six.',
+  ],
+  [
+    'fast',
+    0,
+    'exclude-fast',
+    'Exclude Permanent Fast Mana',
+    'Exclude the Permanent Fast Mana subset of Game Changers.',
+  ],
+  [
+    'fast',
+    3,
+    'limit-fast',
+    'Limit Permanent Fast Mana to 3',
+    'These cards also count toward the Game Changer limit.',
+  ],
+  [
+    'denial',
+    true,
+    'exclude-denial',
+    'Exclude possible mass land denial',
+    'Screen for effects that destroy or restrict lands on a large scale.',
+  ],
+  [
+    'turns',
+    true,
+    'limit-turns',
+    'Limit to one extra turn',
+    'Allow one detected extra-turn card and exclude effects that explicitly grant multiple turns. Reuse needs a manual check.',
+  ],
+  [
+    'pairs',
+    true,
+    'exclude-pairs',
+    'Exclude known two-card combos',
+    'Skip cards that complete a two-card loop, lock or win found in available Commander Spellbook data.',
+  ],
+] as const
+
+function BracketFilters({
+  target,
+  choose,
+}: {
+  target: PowerTarget
+  choose: (value: PowerTarget) => void
+}) {
+  const choice = powerChoice(target)
+  const filters = powerFilters(target)
+  const required = powerFilters(choice === 'custom' ? 'unlimited' : choice)
+  const restricted = choice !== 'custom' && choice !== 'unlimited'
+  return (
+    <fieldset>
+      <legend>Recommendation limits</legend>
+      {restricted && (
+        <p className="bracket-warning" id="bracket-warning" role="status">
+          Marked filters are active to match {powerName(target)}. Turning one off switches Power to
+          Custom and keeps the other filters.
+        </p>
+      )}
+      {filterRows.map(([key, value, id, label, description]) => {
+        const checked = filters[key] === value
+        const marked = checked && required[key] === value
+        if (typeof value === 'number' && Number(filters[key] ?? Infinity) < value) return null
+        function toggle() {
+          const next: PowerFilters = { ...filters }
+          if (key === 'total' || key === 'fast') {
+            next[key] = checked ? (marked ? null : required[key]) : Number(value)
+          } else next[key] = !checked
+          choose(editFilters(target, next).powerTarget)
+        }
+        return (
+          <div className="recommendation-setting-toggle" key={id}>
+            <label htmlFor={id}>
+              <input
+                type="checkbox"
+                id={id}
+                checked={checked}
+                onChange={toggle}
+                aria-describedby={marked ? 'bracket-warning' : undefined}
+              />{' '}
+              {label}
+            </label>
+            <SettingHelp id={id + '-help'} label={label} description={description} />
+            {marked && <small className="bracket-marker">{powerName(target)}</small>}
+          </div>
+        )
+      })}
+      <p className="settings-help">
+        These filters guide recommendations. Card text and combo data can miss effects. Check
+        repeated extra turns, intended combos and game pace with your group.
+      </p>
+    </fieldset>
+  )
+}
 
 type SettingHelpProps = {
   id: string
@@ -89,8 +212,6 @@ type RecommendationSettingsModalProps = {
   ownershipMode: OwnershipMode
   ownedCardList: OwnedCardList | null
   openOwnedCards: () => void
-  excludeGameChangers: boolean
-  limitGameChangers: boolean
   excludeTutors: boolean
   excludeExtraTurns: boolean
   excludeUnreleased: boolean
@@ -132,8 +253,6 @@ export function RecommendationSettingsModal({
   ownershipMode,
   ownedCardList,
   openOwnedCards,
-  excludeGameChangers,
-  limitGameChangers,
   excludeTutors,
   excludeExtraTurns,
   excludeUnreleased,
@@ -149,6 +268,7 @@ export function RecommendationSettingsModal({
     sets?.focus()
   }, [show, focusSets])
   if (!show) return null
+  const choice = powerChoice(powerTarget)
   const smallOnlyPool =
     collectionMode === 'only' &&
     collectionSets.length > 0 &&
@@ -211,9 +331,16 @@ export function RecommendationSettingsModal({
             <label htmlFor="power-target">Power</label>
             <select
               id="power-target"
-              value={powerTarget}
-              onChange={(event) => choosePowerTarget(event.target.value as PowerTarget)}
+              value={choice}
+              onChange={(event) =>
+                choosePowerTarget(
+                  event.target.value === 'custom'
+                    ? editFilters(powerTarget, powerFilters(powerTarget), true).powerTarget
+                    : (event.target.value as Bracket),
+                )
+              }
             >
+              <option value="custom">Custom</option>
               {targets.map((power) => (
                 <option key={power} value={power}>
                   {powerTerms[power].term} ({powerTerms[power].bracketHint})
@@ -224,10 +351,13 @@ export function RecommendationSettingsModal({
               id="power-target-help"
               label="Power"
               description={
-                powerTerms[powerTarget].definition + ' Stricter filters below still apply.'
+                choice === 'custom'
+                  ? 'Choose your own limits below. Ranking keeps the pace of the last bracket you selected.'
+                  : powerTerms[choice].definition + ' Stricter filters below still apply.'
               }
             />
           </div>
+          <BracketFilters target={powerTarget} choose={choosePowerTarget} />
           <div className="recommendation-setting">
             <label htmlFor="max-price">Max price per card</label>
             <span className="price-limit-input">
@@ -467,44 +597,7 @@ export function RecommendationSettingsModal({
             )}
           </fieldset>
           <fieldset>
-            <legend>Optional recommendation filters</legend>
-            <div className="recommendation-setting-toggle">
-              <label htmlFor="exclude-game-changers">
-                <input
-                  id="exclude-game-changers"
-                  type="checkbox"
-                  checked={excludeGameChangers}
-                  onChange={(event) => {
-                    chooseOptions({ excludeGameChangers: event.target.checked })
-                  }}
-                />{' '}
-                Exclude Game Changers
-              </label>
-              <SettingHelp
-                id="exclude-game-changers-help"
-                label="Exclude Game Changers"
-                description={`${formatTerms.gameChanger.definition} This optional filter removes all Game Changers.`}
-              />
-            </div>
-            <div className="recommendation-setting-toggle">
-              <label htmlFor="limit-game-changers">
-                <input
-                  id="limit-game-changers"
-                  type="checkbox"
-                  checked={limitGameChangers || excludeGameChangers}
-                  disabled={excludeGameChangers}
-                  onChange={(event) => {
-                    chooseOptions({ limitGameChangers: event.target.checked })
-                  }}
-                />{' '}
-                Limit to 3 Game Changers
-              </label>
-              <SettingHelp
-                id="limit-game-changers-help"
-                label="Limit to 3 Game Changers"
-                description="This optional cap can tighten High-Power or Unlimited. Once the main deck holds three, no more are recommended or added from recommendations."
-              />
-            </div>
+            <legend>Other recommendation filters</legend>
             <div className="recommendation-setting-toggle">
               <label htmlFor="exclude-tutors">
                 <input

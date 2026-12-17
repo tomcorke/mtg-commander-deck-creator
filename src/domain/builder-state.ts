@@ -441,6 +441,7 @@ function decision(
       excludesGameChangers(state),
       state.powerTarget,
       state.deck,
+      state.comboLinks,
     )
     if (error) return { state, fetchRequests: [], error: `${card.name}: ${error}` }
   }
@@ -563,6 +564,7 @@ function addSetAside(state: BuilderState, lifted: BuilderState, card: Card): Bui
     excludesGameChangers(state),
     state.powerTarget,
     state.deck,
+    state.comboLinks,
   )
   if (error) return invalid(state, `${card.name}: ${error}`)
   return {
@@ -809,6 +811,7 @@ function applyAddGuidanceOrAddCollection(
           excludesGameChangers(state),
           state.powerTarget,
           state.deck,
+          state.comboLinks,
         )
   return error
     ? invalid(state, `${added.name}: ${error}`)

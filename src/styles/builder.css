@@ -173,6 +173,17 @@
   border-radius: 5px;
   font: inherit;
 }
+.bracket-warning {
+  margin: 0;
+  padding: 8px 10px;
+  color: var(--text-warning);
+  background: var(--surface-warning);
+  border: 1px solid var(--border-warning);
+  border-radius: 6px;
+}
+.bracket-marker {
+  color: var(--text-warning);
+}
 .settings-help {
   margin: 5px 0 0;
   color: var(--text-muted);
@@ -295,7 +306,7 @@
   text-transform: uppercase;
   letter-spacing: 0.7px;
 }
-.recommendation-options button:not(.compact-action, .card-reference-name) {
+.recommendation-options button:not(.compact-action, .card-reference-name, .setting-help-button) {
   padding: 5px 9px;
   border: 1px solid #36327f;
   border-radius: 5px;

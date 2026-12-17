@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PersistedDeckState } from '../deck-state.ts'
+import { isPowerTarget, filterSettings, powerFilters, editFilters } from '../domain/brackets.ts'
 import { builderPoolKey } from '../domain/builder-settings.ts'
 import { restoreBuilderState } from './builder-restore.ts'
 import {
@@ -11,7 +12,7 @@ import {
   migrateRecommendationPriority,
   normalizeMaxPrice,
 } from '../domain/recommendation-tuning.ts'
-import { normalizeRecommendationStyle, type PowerTarget } from '../domain/recommendation-types.ts'
+import { normalizeRecommendationStyle } from '../domain/recommendation-types.ts'
 import { isOwnershipMode, ownedQuantities, readOwnedCardList } from '../domain/owned-cards.ts'
 import { appStorage } from '../app-storage.ts'
 
@@ -28,13 +29,6 @@ const storedFields = [
   'excludeExtraTurns',
   'excludeUnreleased',
 ] as const
-
-const isPowerTarget = (value: unknown): value is PowerTarget =>
-  value === 'exhibition' ||
-  value === 'unlimited' ||
-  value === 'precon' ||
-  value === 'upgraded' ||
-  value === 'high'
 
 function storedRecommendationStyle(value: unknown, saved: PersistedDeckState | null) {
   return migrateRecommendationPriority(
@@ -74,6 +68,15 @@ function initialBuilderState(saved: PersistedDeckState | null) {
       /* Storage is optional; use the resolved defaults. */
     }
   }
+  // Old saves stored stricter Game Changer preferences separately.
+  const filters = powerFilters(state.powerTarget)
+  const cap = state.excludeGameChangers ? 0 : state.limitGameChangers ? 3 : Infinity
+  Object.assign(
+    state,
+    typeof state.powerTarget === 'string' && cap < (filters.total ?? Infinity)
+      ? editFilters(state.powerTarget, { ...filters, total: cap })
+      : filterSettings(state.powerTarget),
+  )
   // Owned cards are the player's, kept apart from any deck.
   const owned = readOwnedCardList(appStorage)
   state.ownedCards = ownedQuantities(owned)

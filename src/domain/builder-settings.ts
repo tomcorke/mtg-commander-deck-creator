@@ -1,4 +1,4 @@
-import { brackets, extraTurn, gameChanger, permanentFastMana, openPower } from './brackets.ts'
+import { powerFilters, extraTurn, gameChanger, permanentFastMana } from './brackets.ts'
 import { gameChangersAtLimit } from './play-style.ts'
 import type { BuilderState } from './builder-state.ts'
 
@@ -24,11 +24,17 @@ type PoolSettings = Pick<
 /** Settings that decide which cards are fetched; other settings only re-rank the pool. */
 export function builderPoolKey(settings: Partial<PoolSettings>) {
   const deck = settings.deck ?? []
-  const target = settings.powerTarget && brackets[settings.powerTarget]
+  const target = settings.powerTarget && powerFilters(settings.powerTarget)
   return JSON.stringify([
-    target && target.total > 0 && deck.filter(gameChanger).length >= target.total,
-    target && target.fast > 0 && deck.filter(permanentFastMana).length >= target.fast,
-    !openPower(settings.powerTarget) && deck.some(extraTurn),
+    target &&
+      target.total !== null &&
+      target.total > 0 &&
+      deck.filter(gameChanger).length >= target.total,
+    target &&
+      target.fast !== null &&
+      target.fast > 0 &&
+      deck.filter(permanentFastMana).length >= target.fast,
+    target?.turns && deck.some(extraTurn),
     settings.commander,
     settings.powerTarget,
     settings.maxPrice ?? null,

@@ -5,7 +5,8 @@ import {
   type PlayStyle,
   type PlayStyleSettings,
 } from '../../domain/play-style.ts'
-import { powerLabels, priorityLabels } from '../../domain/glossary.ts'
+import { powerName } from '../../domain/brackets.ts'
+import { priorityLabels } from '../../domain/glossary.ts'
 
 // Art crops of chosen printings that hint at each tier, served by Scryfall (never stored here).
 // Cyclonic Rift is a Game Changer (checked against mtg-knowledge-base, 2026-10-25).
@@ -34,7 +35,7 @@ export function PlayStyleStep({
   const matching = playStyles.find(({ id }) => id === matchingPlayStyle(settings))?.label
   const current =
     matching ??
-    `${powerLabels[settings.powerTarget]} · ${priorityLabels[settings.recommendationStyle]}`
+    `${powerName(settings.powerTarget)} · ${priorityLabels[settings.recommendationStyle]}`
   return (
     <section className="play-style-step" aria-labelledby="play-style-title">
       <h2 id="play-style-title" tabIndex={-1} ref={heading}>

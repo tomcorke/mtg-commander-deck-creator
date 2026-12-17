@@ -6,7 +6,7 @@ Deck review's **Known combos** section lists combos in the main deck and cards o
 
 Spellbook is **provider data** from a community database (see `CONTEXT.md`). A listed combo is neither a bracket verdict nor proof the deck plays well. Absence means Spellbook lists none, not that none exists. Spellbook's per-combo bracket tags (`bracketTag`) and its feature statuses are Spellbook's own estimates and classifications, not Wizards' Commander Brackets, even where the names match. The index drops both and the app does not show them, so it never presents a combo as a bracket assignment. Any future use must label them as Spellbook's estimates. [Result weighting](#result-weighting) explains why ranking does not use them either.
 
-Bracket wording in the section and in the `twoCardCombos` glossary entry cites [format policy](../../../mtg-knowledge-base/knowledge/topics/commander/format-policy.md): no intentional two-card infinite combos in Brackets 1–2, and in Bracket 3 none that can happen cheaply in about the first six turns.
+Bracket wording in the section and in the `twoCardCombos` glossary entry cites [format policy](../../../mtg-knowledge-base/knowledge/topics/commander/format-policy.md): Brackets 1?3 avoid intentional two-card loops, locks and wins at any speed.
 
 ## Source and access
 
@@ -43,7 +43,7 @@ On the Meren audit list from `docs/agents/design-conventions.md`, these rules re
 
 ## Power
 
-Exhibition, Battlecruiser and Clash highlight combo completions for review. Add all and starting decks skip known pairs with results indicating a win, loop or lock when the links are available. Individual offers remain available so players can judge intent. A required commander counts as one piece.
+Exhibition, Battlecruiser and Clash enable the known two-card combo exclusion. With links available, recommendations skip pairs that indicate a win, loop or lock. Add checks the current deck again if links arrive late. A required commander counts as one piece. Turning off the exclusion switches Power to Custom and leaves other limits in place.
 
 High-Power and Unlimited favour known combo completions, with a larger boost for results that end the game. See [result weighting](#result-weighting).
 
@@ -51,7 +51,7 @@ High-Power and Unlimited favour known combo completions, with a larger boost for
 
 Ranking runs in the builder reducer, which must replay the same actions to the same queue, so it never reads the lazily loaded index. Builder state instead holds `comboLinks`: up to 300 combos (fewest cards, then most popular) whose pieces are all among the main deck, queue, Later cards and buffered local candidates, with any must-be-commander piece a commander (`reachableComboLinks`). Links use the app's card names, matched by Oracle ID then name as above.
 
-- **Pool load:** at High-Power and Unlimited, `start` loads the index alongside the pool and waits up to 2 seconds for it once the pool is ready, so the first batch can rank with links. Slower or failed loads rank without them. Other Powers do not wait; their notes appear once the effect stores links.
+- **Pool load:** `start` loads the index alongside the pool and waits up to 2 seconds once the pool is ready. The first batch uses available links for exclusions and ranking. Slower or failed loads leave that batch without combo checks until the effect stores links.
 - **Afterwards:** `useComboLinksEffect` recomputes links when the set of deck and pool card names, or the commanders, changes, and stores them with a `data` action only when they differ. Storing links never re-ranks, so the visible batch never shuffles; the next ranking (Next recommendations, a settings commit) uses them.
 - **Scoring:** `buildRecommendationContext` counts, for each card, the links it alone would complete with the current main deck and commanders, and how many of those end the game (`comboCompletions`). Deck doctor's replacement scores share that context, so High-Power and Unlimited favour combo-completing replacements too. Only High-Power and Unlimited score them, as [Result weighting](#result-weighting) describes, shown as **Combo completion** in "Why this card" at those targets. Each ranking re-counts as the deck grows.
 - **Notes:** `ComboOfferNote` names the deck pieces of the first combo with card references and links it on Spellbook.

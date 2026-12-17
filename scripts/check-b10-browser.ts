@@ -570,21 +570,25 @@ async function pricePowerExclusions({ page, provider }: Scenario) {
   assert(!(await rows(page).allTextContents()).some((text) => text.includes('B10 Expensive')))
   let available = await manualNames(page)
   assert(!available.includes('B10 Expensive'))
-  assert(available.includes('Lotus Petal'))
+  assert(available.includes('Chrome Mox'))
   await adjustSettings(page, async (dialog) => {
-    await dialog.locator('#power-target').selectOption('precon')
-    for (const id of [
-      'exclude-game-changers',
-      'exclude-tutors',
-      'exclude-extra-turns',
-      'exclude-unreleased',
-    ])
+    const power = dialog.locator('#power-target')
+    await power.selectOption('upgraded')
+    const cap = dialog.locator('#limit-game-changers')
+    assert(await cap.isChecked())
+    assert.match(await dialog.locator('#bracket-warning').innerText(), /Clash.*Custom/s)
+    await cap.uncheck()
+    assert.equal(await power.inputValue(), 'custom')
+    assert(await dialog.locator('#exclude-fast').isChecked())
+    await power.selectOption('precon')
+    assert(await dialog.locator('#exclude-game-changers').isChecked())
+    for (const id of ['exclude-tutors', 'exclude-extra-turns', 'exclude-unreleased'])
       await dialog.locator(`#${id}`).check()
   })
   available = await manualNames(page)
   for (const forbidden of [
     'B10 Expensive',
-    'Lotus Petal',
+    'Chrome Mox',
     'B10 Game Changer',
     'B10 Tutor',
     'B10 Extra turn',
@@ -601,7 +605,7 @@ async function pricePowerExclusions({ page, provider }: Scenario) {
   await button(page, 'Back to Diagnose').click()
   assert(
     !(await rows(page).allTextContents()).some((text) =>
-      /B10 Expensive|Lotus Petal|B10 Game Changer|B10 Tutor|B10 Extra turn|B10 Future/.test(text),
+      /B10 Expensive|Chrome Mox|B10 Game Changer|B10 Tutor|B10 Extra turn|B10 Future/.test(text),
     ),
   )
 }

@@ -64,7 +64,7 @@ const deepFreeze = <T>(value: T): T => {
   return value
 }
 
-test('High power ranks a card that completes a known combo higher; other powers ignore combos', () => {
+test('High power ranks a card that completes a known combo higher; lower powers exclude known winning pairs', () => {
   const deck = [card('Commander'), card('Altar')]
   const comboLinks = [
     { id: 'altar-foxtrot', cards: ['Altar', 'Foxtrot'], wins: true },
@@ -76,10 +76,11 @@ test('High power ranks a card that completes a known combo higher; other powers 
   )
   const combo = (result: (typeof results)[number], name: string) =>
     result.scores.find((score) => score.name === name)!.breakdown.combo
-  assert.deepEqual(
-    results.map((result) => combo(result, 'Foxtrot')),
-    [0, 0, 7],
-  )
+  for (const result of results.slice(0, 2)) {
+    assert(!result.queue.some((card) => card.name === 'Foxtrot'))
+    assert(result.exclusions.some((entry) => entry.name === 'Foxtrot' && entry.reason === 'power'))
+  }
+  assert.equal(combo(results[2], 'Foxtrot'), 7)
   // Echo needs Foxtrot too, so it completes nothing yet.
   assert.equal(combo(results[2], 'Echo'), 0)
   assert.notEqual(results[0].batch[0].name, 'Foxtrot')
@@ -96,7 +97,7 @@ test('High power ranks a card that completes a known combo higher; other powers 
   assert.deepEqual(recommend(both), recommend(structuredClone(both)))
   assert.deepEqual(
     recommend({ ...input, powerTarget: 'high', comboLinks: [] }).queue,
-    results[0].queue,
+    recommend({ ...input, powerTarget: 'precon', comboLinks: [] }).queue,
   )
   // A fresh build ranks its first batch before the commander joins the deck.
   const fresh = recommend(
@@ -105,6 +106,13 @@ test('High power ranks a card that completes a known combo higher; other powers 
       powerTarget: 'high',
     }),
   )
+  const lower = recommend(
+    state({
+      powerTarget: 'upgraded',
+      comboLinks: [{ id: 'commander-foxtrot', cards: ['Commander', 'Foxtrot'], wins: true }],
+    }),
+  )
+  assert(lower.exclusions.some((entry) => entry.name === 'Foxtrot'))
   assert.equal(combo(fresh, 'Foxtrot'), 7)
   assert.equal(fresh.batch[0].name, 'Foxtrot')
 })

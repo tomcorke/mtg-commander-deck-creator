@@ -73,8 +73,8 @@ export const preferenceCandidates = [
   ramp('B10 Tutor', { oracle_text: '{T}: Add {G}. Search your library for a card.' }),
   ramp('B10 Extra turn', { oracle_text: '{T}: Add {G}. Take an extra turn after this one.' }),
   ramp('B10 Future', { released_at: '2999-01-01' }),
-  // Only the name exercises the app's explicit Core filter, not this card's real Oracle data.
-  ramp('Lotus Petal'),
+  // Exercise the named Permanent Fast Mana subset with synthetic card text.
+  ramp('Chrome Mox'),
   ramp('B10 Other set', { set: 'oth', set_name: 'B10 Fixture Beta' }),
   ramp('B10 Selected set'),
   ramp('B10 Backup'),

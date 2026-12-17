@@ -1,10 +1,10 @@
 import {
-  brackets,
+  powerFilters,
+  powerName,
   multipleTurns,
   gameChanger,
   permanentFastMana,
   guidance,
-  openPower,
 } from '../../domain/brackets.ts'
 import { comboWins, comboLoopsOrLocks } from '../../domain/combo-index.ts'
 import type { ReactNode } from 'react'
@@ -244,19 +244,19 @@ export function DeckOverview({
     combos.status === 'ready'
       ? combos.matches.included.filter(({ cards }) => cards.length === 2)
       : undefined
-  const target = brackets[powerTarget]
+  const target = powerFilters(powerTarget)
   const changers = deck.filter(gameChanger)
   const fast = deck.filter(permanentFastMana)
   const unknown = deck.filter((card) => gameChanger(card) === undefined)
   const signals = deckRiskIndicators(deck)
   const issues = [
-    changers.length > target.total && 'Too many Game Changers',
-    fast.length > target.fast && 'Permanent Fast Mana exceeds the target',
-    powerTarget !== 'unlimited' && signals[0].cards.length > 0 && 'Check possible mass land denial',
-    !openPower(powerTarget) &&
+    target.total !== null && changers.length > target.total && 'Too many Game Changers',
+    target.fast !== null && fast.length > target.fast && 'Permanent Fast Mana exceeds the target',
+    target.denial && signals[0].cards.length > 0 && 'Check possible mass land denial',
+    target.turns &&
       (signals[1].cards.length > 1 || signals[1].cards.some(multipleTurns)) &&
       'Check for multiple intentional extra turns',
-    !openPower(powerTarget) &&
+    target.pairs &&
       twoCardCombos?.some(({ results }) => comboWins(results) || comboLoopsOrLocks(results)) &&
       'Check two-card loops, locks or wins',
   ].filter(Boolean)
@@ -630,7 +630,7 @@ export function DeckOverview({
           </div>
         </section>
         <section className="deck-review-section">
-          <h3>Play experience signals · {target.name}</h3>
+          <h3>Play experience signals · {powerName(powerTarget)}</h3>
           <p>{guidance(powerTarget)}</p>
           {issues.length > 0 && (
             <p>
