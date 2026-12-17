@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { mockProviderClock } from '../fixtures/provider-clock.ts'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -479,6 +480,7 @@ test('lookup records bounded name requests and card evidence without changing st
 })
 
 test('lookup retains empty, invalid and failed outcomes and records a later successful occurrence', async (t) => {
+  mockProviderClock(t)
   const root = await directory(t)
   for (const kind of ['empty', 'invalid', 'http', 'network']) {
     let attempts = 0
@@ -561,6 +563,7 @@ const page = {
 }
 
 test('nextBatch records hydration, signature pages and lookups, settles the shared boundary, and replays without network', async (t) => {
+  mockProviderClock(t)
   const root = await directory(t)
   const urls: string[] = []
   const fetcher: typeof fetch = async (input, init) => {
@@ -623,6 +626,7 @@ test('nextBatch records hydration, signature pages and lookups, settles the shar
 })
 
 test('recorded network/HTTP/invalid/partial outcomes replay and repeated attempts remain separate', async (t) => {
+  mockProviderClock(t)
   const root = await directory(t)
   const initial = providerState()
   initial.deck = initial.deck.filter((item) => item.name !== 'Synthetic Commander')
@@ -817,6 +821,7 @@ test('search records one explicit page with pagination evidence and replays offl
 })
 
 test('search preserves empty, malformed and failed occurrences before later success', async (t) => {
+  mockProviderClock(t)
   const root = await directory(t)
   for (const kind of ['empty', 'invalid', 'http', 'network']) {
     let attempts = 0
@@ -867,6 +872,7 @@ test('search requires bounded query, explicit supported ordering and bounded pag
 })
 
 test('incremental choices reuse prior transport occurrences, record new work and replay the final session', async (t) => {
+  mockProviderClock(t)
   const root = await directory(t)
   const priorCommands = [command({ type: 'lookup', names: ['Found'] })]
   const prior = await recordBuild(root, pins(), priorCommands, defaultLimits, async () =>

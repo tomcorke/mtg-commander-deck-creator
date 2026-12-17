@@ -1,4 +1,4 @@
-import { setTimeout as delay } from 'node:timers/promises'
+import timers from 'node:timers/promises'
 import { z } from 'zod'
 import { executeSignatureFetch } from '../../src/app/signature-actions.ts'
 import type { FetchResponse, PlannedFetch } from '../../src/domain/builder-fetches.ts'
@@ -78,9 +78,13 @@ export function liveProvider(fetcher: typeof fetch = fetch, edhrec?: LiveEdhrecS
     const live = request.provider === 'json.edhrec.com'
     if (live && !edhrec) throw edhrecRefused('the deckbuild CLI (pass --live-edhrec)')
     try {
-      await delay(Math.max(0, lastDispatch + 1000 - Date.now(), cooldown - Date.now()), undefined, {
-        signal,
-      })
+      await timers.setTimeout(
+        Math.max(0, lastDispatch + 1000 - Date.now(), cooldown - Date.now()),
+        undefined,
+        {
+          signal,
+        },
+      )
       lastDispatch = Date.now()
       const query = request.query as { parameters: [string, string][]; headers: [string, string][] }
       const url = new URL(request.endpoint)

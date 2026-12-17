@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { mockProviderClock } from '../../scripts/fixtures/provider-clock.ts'
 import test from 'node:test'
 import { a14BaseState } from '../../scripts/fixtures/a14.ts'
 import { analyseDeck } from '../deck-analysis.ts'
@@ -176,7 +177,8 @@ test('unknown Game Changer membership warns without invalidating a legal 100-car
   assert.match(status.cardDataNotices[0].message, /Game Changer status is unknown/)
 })
 
-test('refresh is deduplicated, capped at 20 paced batches of 75, and abortable', async () => {
+test('refresh is deduplicated, capped at 20 paced batches of 75, and abortable', async (t) => {
+  mockProviderClock(t)
   const cards = Array.from({ length: 1501 }, (_, index) => toDeckCard(raw(String(index))))
   let requests = 0
   const times: number[] = []
@@ -191,7 +193,7 @@ test('refresh is deduplicated, capped at 20 paced batches of 75, and abortable',
   assert.equal(requests, 20)
   assert.equal(results.size, 1500)
   assert.equal(applyCurrentCardData(cards[1500], results).dataStatus, 'unavailable')
-  assert.ok(times.slice(1).every((time, index) => time - times[index] >= 490))
+  assert.ok(times.slice(1).every((time, index) => time - times[index] === 500))
   const controller = new AbortController()
   controller.abort()
   await assert.rejects(refreshCardData(cards, controller.signal, fetcher), /abort/i)
