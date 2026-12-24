@@ -228,6 +228,17 @@ function RecommendationSettingsView({ state, actions, builderData }: AppViewProp
 }
 
 function renderModals(props: AppViewProps) {
+  const ownedCardsModal = (
+    <OwnedCardsModal
+      show={props.state.showOwnedCards}
+      ownedCardList={props.state.ownedCardList}
+      saveOwnedCards={props.actions.saveOwnedCards}
+      unrecognisedOwnedNames={props.actions.unrecognisedOwnedNames}
+      openOwnedCard={props.actions.openOwnedCard}
+      resolveOwnedCards={props.actions.resolveOwnedCards}
+      closeModal={() => props.actions.closeModal()}
+    />
+  )
   return {
     exportModal: (
       <ExportDeckModal
@@ -254,18 +265,11 @@ function renderModals(props: AppViewProps) {
     importModal: <ImportModalView {...props} />,
     savedDecksModal: <SavedDecksModalView {...props} />,
     deckCardModal: <DeckCardModalView {...props} />,
+    ownedCardsModal,
     recommendationSettingsModal: (
       <>
         <RecommendationSettingsView {...props} />
-        <OwnedCardsModal
-          show={props.state.showOwnedCards}
-          ownedCardList={props.state.ownedCardList}
-          saveOwnedCards={props.actions.saveOwnedCards}
-          unrecognisedOwnedNames={props.actions.unrecognisedOwnedNames}
-          openOwnedCard={props.actions.openOwnedCard}
-          resolveOwnedCards={props.actions.resolveOwnedCards}
-          closeModal={() => props.actions.closeModal()}
-        />
+        {ownedCardsModal}
       </>
     ),
     changeCommander: (
@@ -275,6 +279,8 @@ function renderModals(props: AppViewProps) {
         commanderColours={props.state.commanderDetails?.colours ?? []}
         openCard={props.actions.openCardReference}
         changeCommander={props.actions.promoteToCommander}
+        limit={props.state.commanderLimit}
+        ownedCards={props.state.ownedCards}
       />
     ),
   }
@@ -358,6 +364,7 @@ function StartScreen({
         workspaceNotice={workspaceNotice}
         savedDecksModal={modals.savedDecksModal}
         importModal={modals.importModal}
+        ownedCardsModal={modals.ownedCardsModal}
         commanderNames={commanderNames}
       />
       {modals.deckCardModal}

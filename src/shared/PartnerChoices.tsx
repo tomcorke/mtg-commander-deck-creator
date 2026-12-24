@@ -3,8 +3,10 @@ import type { ReactNode } from 'react'
 import { commanderPageSize, type usePartnerDiscovery } from '../app/useCommanderDiscovery.ts'
 import { toDeckCard, type DeckCard, type ScryfallCard } from '../domain/card-model.ts'
 import { pairingLabel } from '../domain/commander-pairing.ts'
+import type { CommanderLimit } from '../app/useOwnedCardsState.ts'
 import { CommanderChoiceTile, CommanderTilePlaceholders } from './CommanderChoice.tsx'
 import { ManaSymbols } from './ManaSymbols.tsx'
+import { IncludeUnownedButton, OwnedCommandersOption } from './OwnedCommanders.tsx'
 import { Pagination } from './Pagination.tsx'
 
 /**
@@ -18,6 +20,9 @@ export function PartnerChoices({
   action,
   note,
   selected,
+  limit,
+  chooseLimit = limit.setActive,
+  disabled,
 }: {
   first: ScryfallCard
   discovery: ReturnType<typeof usePartnerDiscovery>
@@ -25,6 +30,9 @@ export function PartnerChoices({
   action: (card: ScryfallCard) => ReactNode
   note?: (card: ScryfallCard) => ReactNode
   selected?: string
+  limit: CommanderLimit
+  chooseLimit?: (active: boolean) => void
+  disabled?: boolean
 }) {
   const leader = toDeckCard(first)
   const together = (card: ScryfallCard) =>
@@ -33,6 +41,7 @@ export function PartnerChoices({
     )
   return (
     <>
+      <OwnedCommandersOption limit={limit} onChange={chooseLimit} disabled={disabled} />
       <p className="change-commander-count" role="status">
         {discovery.status === 'loading' && 'Finding legal partners…'}
         {discovery.status === 'idle' &&
@@ -66,9 +75,14 @@ export function PartnerChoices({
         </p>
       )}
       {discovery.status === 'idle' && !discovery.count && (
-        <p className="discovery-status" role="status">
-          No legal partners found. Skip to lead alone.
-        </p>
+        <div className="discovery-status">
+          <p role="status">
+            {limit.active
+              ? 'You own no legal partner for this commander. Include commanders you don’t own, or skip to lead alone.'
+              : 'No legal partners found. Skip to lead alone.'}
+          </p>
+          {limit.active && <IncludeUnownedButton onClick={() => chooseLimit(false)} />}
+        </div>
       )}
       {discovery.status === 'idle' && (
         <Pagination

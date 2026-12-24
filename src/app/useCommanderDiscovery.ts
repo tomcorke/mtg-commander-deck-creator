@@ -11,6 +11,7 @@ import {
   type CommanderSuggestion,
   type DiscoveryFilters,
 } from '../domain/commander-discovery.ts'
+import type { OwnedQuantities } from '../domain/owned-cards.ts'
 import { pageWindow } from '../shared/pagination.ts'
 import { useEdhrecDeckCounts } from './useEdhrecDeckCounts.ts'
 
@@ -44,7 +45,7 @@ export function useCommanderDiscovery(
   const rulesText = (filters.rulesText ?? '').trim().length >= 2 ? filters.rulesText!.trim() : ''
   const maxManaValue = filters.maxManaValue ?? null
   const sets = (filters.sets ?? []).join('|')
-  const sort = filters.sort
+  const { sort, owned } = filters
   useEffect(() => {
     if (!active) return
     const controller = new AbortController()
@@ -67,6 +68,7 @@ export function useCommanderDiscovery(
             maxManaValue,
             sets: sets ? sets.split('|') : [],
             sort,
+            owned,
           },
           controller.signal,
         )
@@ -98,6 +100,7 @@ export function useCommanderDiscovery(
     maxManaValue,
     sets,
     sort,
+    owned,
   ])
   const broader = found.broader
   const loaded = useMemo(() => discoveredCards(found), [found])
@@ -124,8 +127,8 @@ export function useCommanderDiscovery(
     error,
     deckCount: shown.deckCount,
     /**
-     * For the popularity sort: `rank` while identity pages load (Scryfall's EDHREC rank order),
-     * then `decks` once suggestions follow deck counts.
+     * For the popularity sort: `rank` while identity pages load (Scryfall's EDHREC rank order, or
+     * name order when `unranked`), then `decks` once suggestions follow deck counts.
      */
     popularity: shown.ranked ? ('decks' as const) : ('rank' as const),
   }
@@ -180,6 +183,7 @@ function useNextPages(
     paging: (section: Section, matches: CommanderMatches) => ({
       count: matches.commanders.length,
       more: matches.more,
+      unranked: Boolean(matches.unranked),
       /** Scryfall's match count while more pages remain; it can include a few failing legality checks. */
       total: matches.more ? matches.total : undefined,
       /** Fetches the next Scryfall page; undefined while one is fetching or none remains. */
@@ -238,8 +242,8 @@ function useShownCommanders(
   }
 }
 
-/** Legal second commanders for `first`, paged like commander discovery; idle without a card. */
-export function usePartnerDiscovery(first: ScryfallCard | null) {
+/** Legal second commanders for `first`, from `owned` when given, paged like commander discovery. */
+export function usePartnerDiscovery(first: ScryfallCard | null, owned?: OwnedQuantities) {
   const [found, setFound] = useState<CommanderMatches>({ commanders: [], more: false })
   const [page, setPage] = useState(0)
   const [status, setStatus] = useState<'loading' | 'idle' | 'error'>('loading')
@@ -251,7 +255,7 @@ export function usePartnerDiscovery(first: ScryfallCard | null) {
     setFound({ commanders: [], more: false })
     setPage(0)
     setError('')
-    discoverPartners(first, controller.signal)
+    discoverPartners(first, controller.signal, undefined, owned)
       .then((partners) => {
         if (controller.signal.aborted) return
         setFound(partners)
@@ -263,7 +267,7 @@ export function usePartnerDiscovery(first: ScryfallCard | null) {
         setError(reason instanceof Error ? reason.message : 'Partner suggestions unavailable.')
       })
     return () => controller.abort()
-  }, [first])
+  }, [first, owned])
   const { start, end } = pageWindow(found.commanders.length, commanderPageSize, page)
   return {
     suggestions: found.commanders.slice(start, end),
