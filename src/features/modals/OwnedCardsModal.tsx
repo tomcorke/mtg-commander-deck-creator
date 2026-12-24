@@ -1,5 +1,6 @@
-import { useEffect, useEffectEvent, useMemo, useState } from 'react'
+import { useEffect, useEffectEvent, useId, useMemo, useState, type ReactNode } from 'react'
 
+import type { OwnedCardsLink } from '../../app/useOwnedCardsState.ts'
 import { cardNameKey, type DeckCard } from '../../domain/card-model.ts'
 import {
   combineOwnedCards,
@@ -7,6 +8,7 @@ import {
   parseOwnedCards,
   type OwnedCard,
   type OwnedCardList,
+  type OwnershipMode,
   type ParsedOwnedCards,
 } from '../../domain/owned-cards.ts'
 import { ModalCloseButton } from '../../shared/CardDetails.tsx'
@@ -147,13 +149,27 @@ function OwnedCardFile({ onRead }: { onRead: (text: string) => void }) {
   )
 }
 
+type LinkReview = {
+  source: string
+  ownershipMode: OwnershipMode
+  chooseOwnershipMode: (mode: OwnershipMode) => void
+}
+
+/** Pastes, reads or, for a link, reviews a list, then saves it as the player's owned cards. */
 function ImportOwnedCards({
   ownedCardList,
   saveOwnedCards,
   unrecognisedOwnedNames,
-}: Pick<Props, 'ownedCardList' | 'saveOwnedCards' | 'unrecognisedOwnedNames'>) {
-  const [source, setSource] = useState('')
+  link,
+  onSaved,
+}: Pick<Props, 'ownedCardList' | 'saveOwnedCards' | 'unrecognisedOwnedNames'> & {
+  link?: LinkReview
+  onSaved?: () => void
+}) {
+  const id = useId()
+  const [source, setSource] = useState(link?.source ?? '')
   const [saved, setSaved] = useState('')
+  const [onlyOwned, setOnlyOwned] = useState(true)
   const parsed = useMemo(() => parseOwnedCards(source), [source])
   const save = async (replace: boolean) => {
     if (
@@ -171,18 +187,41 @@ function ImportOwnedCards({
         ? parsed.cards
         : combineOwnedCards(ownedCardList.cards, parsed.cards),
     )
+    // Clearing the box turns Owned cards only off, and leaves Prefer and Ignore alone.
+    const mode = onlyOwned ? 'only' : link?.ownershipMode === 'only' ? 'ignore' : undefined
+    if (link && mode && mode !== link.ownershipMode) link.chooseOwnershipMode(mode)
     setSaved(
-      `Saved ${describeOwnedCards({ cards: parsed.cards, updatedAt: '' })}${replace || !ownedCardList ? '' : ' to your owned cards'}.`,
+      `Saved ${describeOwnedCards({ cards: parsed.cards, updatedAt: '' })}${replace || !ownedCardList ? '' : ' to your owned cards'}.${link && onlyOwned ? ' Recommendations will offer only cards you own.' : ''}`,
     )
     setSource('')
+    onSaved?.()
   }
+  const saveButton = (replace: boolean, primary: boolean, label: string) => (
+    <button
+      type="button"
+      className={primary ? 'primary' : 'export'}
+      disabled={!parsed.cards.length}
+      onClick={() => void save(replace)}
+    >
+      {label}
+    </button>
+  )
+  const summary = (
+    <ImportSummary
+      source={source}
+      parsed={parsed}
+      saved={saved}
+      unrecognisedOwnedNames={unrecognisedOwnedNames}
+    />
+  )
+  if (link && saved) return summary
   return (
-    <section className="owned-cards-import" aria-labelledby="owned-cards-import-title">
-      <h3 id="owned-cards-import-title">Import a list</h3>
+    <section className="owned-cards-import" aria-labelledby={id}>
+      <h3 id={id}>{link ? 'Review the list from your link' : 'Import a list'}</h3>
       <p className="import-help">
-        Paste one card per line, such as “4 Lightning Bolt”, or a collection CSV with a Name column
-        and an optional Quantity or Count column. Copies of the same card in different printings are
-        added together.
+        {link
+          ? `Nothing is saved yet. Check the list, then save it.${ownedCardList ? ` You already have ${describeOwnedCards(ownedCardList)} saved: replace them, or add this list’s copies to them.` : ''}`
+          : 'Paste one card per line, such as “4 Lightning Bolt”, or a collection CSV with a Name column and an optional Quantity or Count column. Copies of the same card in different printings are added together.'}
       </p>
       <textarea
         value={source}
@@ -193,47 +232,46 @@ function ImportOwnedCards({
         placeholder={'4 Lightning Bolt\n1 Sol Ring\nForest'}
         aria-label="Owned card list"
       />
-      <OwnedCardFile
-        onRead={(text) => {
-          setSource(text)
-          setSaved('')
-        }}
-      />
-      <ImportSummary
-        source={source}
-        parsed={parsed}
-        saved={saved}
-        unrecognisedOwnedNames={unrecognisedOwnedNames}
-      />
+      {!link && (
+        <OwnedCardFile
+          onRead={(text) => {
+            setSource(text)
+            setSaved('')
+          }}
+        />
+      )}
+      {summary}
+      {link && (
+        <>
+          <label className="import-review-checkbox">
+            <input
+              type="checkbox"
+              checked={onlyOwned}
+              aria-describedby={`${id}-only`}
+              onChange={(event) => setOnlyOwned(event.currentTarget.checked)}
+            />
+            <span>Recommend only cards I own</span>
+          </label>
+          <p className="import-help owned-cards-only-help" id={`${id}-only`}>
+            Commander choice, card search and basic lands are not limited. Change this any time in
+            Recommendation settings.
+          </p>
+        </>
+      )}
       <div className="export-actions">
-        {ownedCardList ? (
+        {!ownedCardList ? (
+          saveButton(true, true, 'Save owned cards')
+        ) : link ? (
+          // A link usually carries the whole collection, so adding it again would double the copies.
           <>
-            <button
-              type="button"
-              className="export"
-              disabled={!parsed.cards.length}
-              onClick={() => void save(true)}
-            >
-              Replace owned cards
-            </button>
-            <button
-              type="button"
-              className="primary"
-              disabled={!parsed.cards.length}
-              onClick={() => void save(false)}
-            >
-              Add to owned cards
-            </button>
+            {saveButton(false, false, 'Add to owned cards')}
+            {saveButton(true, true, 'Replace owned cards')}
           </>
         ) : (
-          <button
-            type="button"
-            className="primary"
-            disabled={!parsed.cards.length}
-            onClick={() => void save(true)}
-          >
-            Save owned cards
-          </button>
+          <>
+            {saveButton(true, false, 'Replace owned cards')}
+            {saveButton(false, true, 'Add to owned cards')}
+          </>
         )}
       </div>
     </section>
@@ -318,18 +356,15 @@ function OwnedCardList({
   )
 }
 
-/** Import, view and clear the player's owned cards. Stored only in this browser. */
-export function OwnedCardsModal({
-  show,
-  ownedCardList,
-  saveOwnedCards,
-  unrecognisedOwnedNames,
-  openOwnedCard,
-  resolveOwnedCards,
+function OwnedCardsDialog({
   closeModal,
-}: Props) {
-  const dialog = useDialogFocus(show, closeModal)
-  if (!show) return null
+  children,
+}: {
+  closeModal: () => void
+  children: ReactNode
+}) {
+  const dialog = useDialogFocus(true, closeModal)
+  const id = useId()
   return (
     <div
       className="modal-backdrop"
@@ -342,58 +377,117 @@ export function OwnedCardsModal({
         className="export-modal import-modal owned-cards-modal"
         role="dialog"
         aria-modal="true"
-        aria-labelledby="owned-cards-title"
+        aria-labelledby={id}
       >
         <div className="export-heading">
           <div>
             <p className="eyebrow">Your collection</p>
-            <h2 id="owned-cards-title">Owned cards</h2>
+            <h2 id={id}>Owned cards</h2>
           </div>
           <ModalCloseButton onClick={closeModal} label="Close owned cards" />
         </div>
-        <p className="import-help">
-          Your owned cards stay in this browser; nothing is uploaded. Recommendation settings can
-          prefer them or offer only them, and Export can list the cards you still need.
-        </p>
+        {children}
+      </section>
+    </div>
+  )
+}
+
+/** Import, view and clear the player's owned cards. Stored only in this browser. */
+export function OwnedCardsModal({
+  show,
+  ownedCardList,
+  saveOwnedCards,
+  unrecognisedOwnedNames,
+  openOwnedCard,
+  resolveOwnedCards,
+  closeModal,
+}: Props) {
+  if (!show) return null
+  return (
+    <OwnedCardsDialog closeModal={closeModal}>
+      <p className="import-help">
+        Your owned cards stay in this browser; nothing is uploaded. Recommendation settings can
+        prefer them or offer only them, and Export can list the cards you still need.
+      </p>
+      <ImportOwnedCards
+        ownedCardList={ownedCardList}
+        saveOwnedCards={saveOwnedCards}
+        unrecognisedOwnedNames={unrecognisedOwnedNames}
+      />
+      {ownedCardList && (
+        <OwnedCardList
+          key={ownedCardList.updatedAt}
+          ownedCardList={ownedCardList}
+          openOwnedCard={openOwnedCard}
+          resolveOwnedCards={resolveOwnedCards}
+        />
+      )}
+      <div className="export-actions">
+        {ownedCardList ? (
+          <button
+            type="button"
+            className="danger"
+            onClick={async () => {
+              if (
+                await confirmDialog({
+                  title: 'Clear owned cards?',
+                  message: `This removes your ${describeOwnedCards(ownedCardList)} from this browser. Decks are not changed.`,
+                  confirmLabel: 'Clear owned cards',
+                })
+              )
+                saveOwnedCards(null)
+            }}
+          >
+            Clear owned cards
+          </button>
+        ) : (
+          <span />
+        )}
+        <button type="button" className="primary" onClick={closeModal}>
+          Done
+        </button>
+      </div>
+    </OwnedCardsDialog>
+  )
+}
+
+/** Reviews the list an owned-cards link carries. The link is untrusted, so only Save stores it. */
+export function OwnedCardsLinkModal({
+  link,
+  ownedCardList,
+  ownershipMode,
+  chooseOwnershipMode,
+  saveOwnedCards,
+  unrecognisedOwnedNames,
+  closeModal,
+}: Pick<Props, 'ownedCardList' | 'saveOwnedCards' | 'unrecognisedOwnedNames' | 'closeModal'> &
+  Omit<LinkReview, 'source'> & { link: OwnedCardsLink | null }) {
+  const [saved, setSaved] = useState(false)
+  if (!link) return null
+  return (
+    <OwnedCardsDialog closeModal={closeModal}>
+      {'error' in link ? (
+        <>
+          <p className="form-error import-error" role="alert">
+            {link.error}
+          </p>
+          <p className="import-help">Your saved owned cards and current deck are unchanged.</p>
+        </>
+      ) : (
         <ImportOwnedCards
           ownedCardList={ownedCardList}
           saveOwnedCards={saveOwnedCards}
           unrecognisedOwnedNames={unrecognisedOwnedNames}
+          link={{ source: link.source, ownershipMode, chooseOwnershipMode }}
+          onSaved={() => setSaved(true)}
         />
-        {ownedCardList && (
-          <OwnedCardList
-            key={ownedCardList.updatedAt}
-            ownedCardList={ownedCardList}
-            openOwnedCard={openOwnedCard}
-            resolveOwnedCards={resolveOwnedCards}
-          />
-        )}
-        <div className="export-actions">
-          {ownedCardList ? (
-            <button
-              type="button"
-              className="danger"
-              onClick={async () => {
-                if (
-                  await confirmDialog({
-                    title: 'Clear owned cards?',
-                    message: `This removes your ${describeOwnedCards(ownedCardList)} from this browser. Decks are not changed.`,
-                    confirmLabel: 'Clear owned cards',
-                  })
-                )
-                  saveOwnedCards(null)
-              }}
-            >
-              Clear owned cards
-            </button>
-          ) : (
-            <span />
-          )}
-          <button type="button" className="primary" onClick={closeModal}>
-            Done
-          </button>
-        </div>
-      </section>
-    </div>
+      )}
+      <div className="export-actions">
+        <span />
+        <button type="button" className={saved ? 'primary' : 'export'} onClick={closeModal}>
+          {saved ? 'Done' : 'error' in link ? 'Close' : 'Close without saving'}
+        </button>
+      </div>
+    </OwnedCardsDialog>
   )
 }

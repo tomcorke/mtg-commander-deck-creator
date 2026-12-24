@@ -89,4 +89,6 @@ Player-facing names and definitions for these terms live in `src/domain/glossary
 
 **Ownership mode** — Ignore owned cards, Prefer owned cards, or Owned cards only. Prefer ranks owned cards higher; Owned only offers nothing else. Export's **Still needed** list holds the main-deck cards, commanders included, that owned cards do not cover.
 
+**Owned-cards link** — a link to this app whose `#owned=` fragment holds a collection as CSV, made by another tool such as a collection manager. Opening it shows the list for review; saving it, with a choice to turn on Owned cards only, is the player's decision.
+
 **Share link** — a link to this app whose `#share=` fragment holds the whole deck: commanders, main deck and sideboard, with each printing and finish. Opening it shows a read-only **shared deck** preview; **Copy to my decks** makes it the current deck after confirming any replacement.

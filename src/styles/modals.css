@@ -1934,6 +1934,9 @@ main > .commander-header {
 .owned-cards-import > .export-actions {
   margin-top: 12px;
 }
+.owned-cards-only-help {
+  margin: 2px 0 0 22px;
+}
 .owned-cards-list {
   margin-top: 8px;
   padding-top: 4px;

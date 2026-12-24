@@ -29,7 +29,7 @@ import { ChangeCommander } from '../features/modals/ChangeCommanderModal.tsx'
 import { DeckCardModal } from '../features/modals/DeckCardModal.tsx'
 import { ImportDeckModal } from '../features/modals/ImportDeckModal.tsx'
 import { RecommendationSettingsModal } from '../features/modals/RecommendationSettingsModal.tsx'
-import { OwnedCardsModal } from '../features/modals/OwnedCardsModal.tsx'
+import { OwnedCardsLinkModal, OwnedCardsModal } from '../features/modals/OwnedCardsModal.tsx'
 import { SavedDecksModal } from '../features/modals/SavedDecksModal.tsx'
 import { SharedDeckModal } from '../features/modals/SharedDeckModal.tsx'
 import { WorkspaceNotice } from '../features/modals/WorkspaceNotice.tsx'
@@ -666,7 +666,7 @@ function renderPlayStyleStep({ state, actions }: Pick<AppViewProps, 'state' | 'a
   )
 }
 
-/** A share link's preview sits over whichever screen is open, so it renders at the root. */
+/** What a link opens sits over whichever screen is open, so it renders at the root. */
 export function AppView(props: AppViewProps) {
   const { state, actions } = props
   return (
@@ -680,6 +680,16 @@ export function AppView(props: AppViewProps) {
         copySharedDeck={() => void actions.copySharedDeck()}
         retry={(payload) => void actions.openSharedDeck(payload)}
         closeModal={actions.closeSharedDeck}
+      />
+      <OwnedCardsLinkModal
+        key={state.ownedCardsLink?.id}
+        link={state.ownedCardsLink}
+        ownedCardList={state.ownedCardList}
+        ownershipMode={state.ownershipMode}
+        chooseOwnershipMode={(ownershipMode) => actions.chooseOptions({ ownershipMode })}
+        saveOwnedCards={actions.saveOwnedCards}
+        unrecognisedOwnedNames={actions.unrecognisedOwnedNames}
+        closeModal={state.closeOwnedCardsLink}
       />
     </>
   )

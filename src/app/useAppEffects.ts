@@ -8,6 +8,7 @@ import { commanderLabel, commanderNames } from '../domain/commander-catalog.ts'
 import { printingOptions } from '../domain/printing.ts'
 import { shouldConfirmReviewNavigation, type AppHistoryState } from './routes.ts'
 import { sharePayloadFromHash } from '../domain/share-link.ts'
+import { ownedPayloadFromHash } from '../domain/owned-cards-link.ts'
 import { loadComboIndex } from '../adapters/combo-index.ts'
 import { reachableComboLinks, sameComboLinks, type ComboIndex } from '../domain/combo-index.ts'
 
@@ -32,6 +33,7 @@ export function useRouteEffects(deps: AppEffectsDeps) {
     showBuilder,
     activeModal,
     setPendingSharePayload,
+    openOwnedCardsLink,
   } = deps
   useEffect(() => {
     const route = initialRoute ?? {
@@ -52,11 +54,13 @@ export function useRouteEffects(deps: AppEffectsDeps) {
       if (next.beneath) setBuilderModeReturn(next.beneath)
     }
     const handleRoute = (direction: 'back' | 'hash') => {
-      // A share link pasted into an open tab previews that deck over the current screen.
+      // A share or owned-cards link pasted into an open tab opens over the current screen.
       const sharePayload = sharePayloadFromHash(window.location.hash)
-      if (sharePayload !== null) {
+      const ownedPayload = ownedPayloadFromHash(window.location.hash)
+      if (sharePayload !== null || ownedPayload !== null) {
         if (currentRoute.current) writeRoute(currentRoute.current, true)
-        setPendingSharePayload(sharePayload)
+        if (sharePayload !== null) setPendingSharePayload(sharePayload)
+        if (ownedPayload !== null) openOwnedCardsLink(ownedPayload)
         return
       }
       const next = readRoute() ?? { app: appHistoryKey, view: 'start', modal: null, entry: false }
