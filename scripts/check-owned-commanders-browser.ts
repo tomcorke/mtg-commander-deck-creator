@@ -200,13 +200,33 @@ async function limitChange(page: Page, label: string) {
     .waitFor()
 }
 
+/** Choosing another commander replaces a deck still waiting on Scryfall, rather than doing nothing. */
+async function chooseWhileLoading(page: Page) {
+  const release = Promise.withResolvers<void>()
+  await page.route('https://api.scryfall.com/cards/named?*', async (route) => {
+    await release.promise
+    await route.fallback()
+  })
+  await page.goto(new URL('#start', page.url()).href)
+  await button(page, `Choose ${partnerLeader.name}`).click()
+  await button(dialog(page, 'Add a partner'), 'Skip').click()
+  await heading(page, partnerLeader.name).waitFor()
+  await page.goBack()
+  await option(page).uncheck()
+  await button(page, `Choose ${commander.name}`).click()
+  await heading(page, commander.name).waitFor()
+  release.resolve()
+  await heading(page, 'How do you want to play?').waitFor()
+  await heading(page, commander.name).waitFor()
+}
+
 async function run(browser: Browser, base: string, [label, dark, width]: (typeof layouts)[number]) {
   const requests: string[] = []
   const { page, context, errors } = await openScenario(
     browser,
     base,
     themeFirstState(),
-    [...baseCandidates, ...pairRecords],
+    [...baseCandidates, ...pairRecords, commander],
     (route) => route.fulfill({ contentType: 'application/json', body: indexBody }),
     async (page) => {
       await mockPartnerSearches(page, [])
@@ -224,6 +244,7 @@ async function run(browser: Browser, base: string, [label, dark, width]: (typeof
     await limitPartners(page, label)
     await limitRandom(page, label, requests)
     await limitChange(page, label)
+    await chooseWhileLoading(page)
     assert.deepEqual(errors, [], 'no page errors or unexpected native dialogs')
   } catch (error) {
     if (output) await page.screenshot({ path: join(output, `${label}-failure.png`) })
