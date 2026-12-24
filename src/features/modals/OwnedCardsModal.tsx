@@ -149,6 +149,76 @@ function OwnedCardFile({ onRead }: { onRead: (text: string) => void }) {
   )
 }
 
+/** Lets a link's review turn on Owned cards only as it saves. */
+function OnlyOwnedOption({
+  checked,
+  onChange,
+}: {
+  checked: boolean
+  onChange: (checked: boolean) => void
+}) {
+  const id = useId()
+  return (
+    <>
+      <label className="import-review-checkbox">
+        <input
+          type="checkbox"
+          checked={checked}
+          aria-describedby={id}
+          onChange={(event) => onChange(event.currentTarget.checked)}
+        />
+        <span>Recommend only cards I own</span>
+      </label>
+      <p className="import-help owned-cards-only-help" id={id}>
+        Commander choice, card search and basic lands are not limited. Change this any time in
+        Recommendation settings.
+      </p>
+    </>
+  )
+}
+
+function SaveActions({
+  replaces,
+  fromLink,
+  disabled,
+  save,
+}: {
+  /** An owned list is already saved, so this one replaces it or adds to it. */
+  replaces: boolean
+  fromLink: boolean
+  disabled: boolean
+  save: (replace: boolean) => void
+}) {
+  const saveButton = (replace: boolean, primary: boolean, label: string) => (
+    <button
+      type="button"
+      className={primary ? 'primary' : 'export'}
+      disabled={disabled}
+      onClick={() => save(replace)}
+    >
+      {label}
+    </button>
+  )
+  return (
+    <div className="export-actions">
+      {!replaces ? (
+        saveButton(true, true, 'Save owned cards')
+      ) : fromLink ? (
+        // A link usually carries the whole collection, so adding it again would double the copies.
+        <>
+          {saveButton(false, false, 'Add to owned cards')}
+          {saveButton(true, true, 'Replace owned cards')}
+        </>
+      ) : (
+        <>
+          {saveButton(true, false, 'Replace owned cards')}
+          {saveButton(false, true, 'Add to owned cards')}
+        </>
+      )}
+    </div>
+  )
+}
+
 type LinkReview = {
   source: string
   ownershipMode: OwnershipMode
@@ -196,16 +266,6 @@ function ImportOwnedCards({
     setSource('')
     onSaved?.()
   }
-  const saveButton = (replace: boolean, primary: boolean, label: string) => (
-    <button
-      type="button"
-      className={primary ? 'primary' : 'export'}
-      disabled={!parsed.cards.length}
-      onClick={() => void save(replace)}
-    >
-      {label}
-    </button>
-  )
   const summary = (
     <ImportSummary
       source={source}
@@ -241,39 +301,13 @@ function ImportOwnedCards({
         />
       )}
       {summary}
-      {link && (
-        <>
-          <label className="import-review-checkbox">
-            <input
-              type="checkbox"
-              checked={onlyOwned}
-              aria-describedby={`${id}-only`}
-              onChange={(event) => setOnlyOwned(event.currentTarget.checked)}
-            />
-            <span>Recommend only cards I own</span>
-          </label>
-          <p className="import-help owned-cards-only-help" id={`${id}-only`}>
-            Commander choice, card search and basic lands are not limited. Change this any time in
-            Recommendation settings.
-          </p>
-        </>
-      )}
-      <div className="export-actions">
-        {!ownedCardList ? (
-          saveButton(true, true, 'Save owned cards')
-        ) : link ? (
-          // A link usually carries the whole collection, so adding it again would double the copies.
-          <>
-            {saveButton(false, false, 'Add to owned cards')}
-            {saveButton(true, true, 'Replace owned cards')}
-          </>
-        ) : (
-          <>
-            {saveButton(true, false, 'Replace owned cards')}
-            {saveButton(false, true, 'Add to owned cards')}
-          </>
-        )}
-      </div>
+      {link && <OnlyOwnedOption checked={onlyOwned} onChange={setOnlyOwned} />}
+      <SaveActions
+        replaces={Boolean(ownedCardList)}
+        fromLink={Boolean(link)}
+        disabled={!parsed.cards.length}
+        save={(replace) => void save(replace)}
+      />
     </section>
   )
 }

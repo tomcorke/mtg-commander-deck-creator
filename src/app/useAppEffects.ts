@@ -14,6 +14,14 @@ import { reachableComboLinks, sameComboLinks, type ComboIndex } from '../domain/
 
 export type AppEffectsDeps = Record<string, any> & BuilderActionHost
 
+/** Opens the share or owned-cards link this fragment carries; null for an app route. */
+function linkOpener(hash: string, deps: AppEffectsDeps) {
+  const shared = sharePayloadFromHash(hash)
+  if (shared !== null) return () => deps.setPendingSharePayload(shared)
+  const owned = ownedPayloadFromHash(hash)
+  return owned === null ? null : () => deps.openOwnedCardsLink(owned)
+}
+
 export function useRouteEffects(deps: AppEffectsDeps) {
   const currentRoute = useRef<AppHistoryState | null>(null)
   const {
@@ -32,8 +40,6 @@ export function useRouteEffects(deps: AppEffectsDeps) {
     setShowReviewExitPrompt,
     showBuilder,
     activeModal,
-    setPendingSharePayload,
-    openOwnedCardsLink,
   } = deps
   useEffect(() => {
     const route = initialRoute ?? {
@@ -55,12 +61,10 @@ export function useRouteEffects(deps: AppEffectsDeps) {
     }
     const handleRoute = (direction: 'back' | 'hash') => {
       // A share or owned-cards link pasted into an open tab opens over the current screen.
-      const sharePayload = sharePayloadFromHash(window.location.hash)
-      const ownedPayload = ownedPayloadFromHash(window.location.hash)
-      if (sharePayload !== null || ownedPayload !== null) {
+      const openLink = linkOpener(window.location.hash, deps)
+      if (openLink) {
         if (currentRoute.current) writeRoute(currentRoute.current, true)
-        if (sharePayload !== null) setPendingSharePayload(sharePayload)
-        if (ownedPayload !== null) openOwnedCardsLink(ownedPayload)
+        openLink()
         return
       }
       const next = readRoute() ?? { app: appHistoryKey, view: 'start', modal: null, entry: false }
