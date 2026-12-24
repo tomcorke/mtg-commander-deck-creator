@@ -351,12 +351,14 @@ function useStartActions(state: AppState, routing: RoutingActions, remote: Remot
         : [...selected, colour],
     )
   }
+  /** Starts a new deck, replacing any deck or recommendations still loading. */
   async function chooseCommander(name: string) {
-    if (state.recommendationState === 'loading' || !name.trim()) return false
+    if (!name.trim()) return false
     state.resetFirstUse()
     state.setAwaitingPlayStyle(true)
     const prepared = await remote.prepareCommander(name)
-    state.setFirstBatchPending(prepared)
+    // A replaced choice also resolves false; it must not clear the newer choice's pending batch.
+    if (prepared) state.setFirstBatchPending(true)
     return prepared
   }
   async function beginFirstBatch(style?: PlayStyle) {
