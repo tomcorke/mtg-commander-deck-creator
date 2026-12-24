@@ -1,5 +1,6 @@
 import type { ImportBoard, ImportedCard, ImportedDeck } from '../deck-import.ts'
 import type { DeckCard, ExportFormat } from './card-model.ts'
+import { decodeLinkText, encodeLinkText, type LinkTextProblem } from './link-text.ts'
 
 /**
  * Share links carry the whole deck in the URL fragment, so the app stays client-only (#504).
@@ -7,7 +8,6 @@ import type { DeckCard, ExportFormat } from './card-model.ts'
  * size before and after decompression and validates each field before the deck is resolved.
  */
 export const shareLinkPrefix = '#share='
-const formatVersion = '1.'
 export const shareLimits = {
   /** Characters after `#share=`; a compressed 100-card deck with a sideboard is far smaller. */
   encodedLength: 32_000,
@@ -28,7 +28,13 @@ type Entry = [string, number, string, string?, string?, string?]
 type Payload = { n?: string; c: Entry[] }
 
 export class SharedDeckError extends Error {}
-const invalid = () => new SharedDeckError('This share link is damaged or incomplete.')
+const problems: Record<LinkTextProblem, string> = {
+  damaged: 'This share link is damaged or incomplete.',
+  tooLarge: 'This share link holds more than one deck can.',
+  unknownVersion: 'This share link comes from a newer or unknown version of the app.',
+}
+const failure = (problem: LinkTextProblem) => new SharedDeckError(problems[problem])
+const invalid = () => failure('damaged')
 const isControl = (character: string) => {
   const code = character.codePointAt(0)!
   return code < 0x20 || (code >= 0x7f && code <= 0x9f) || code === 0x2028 || code === 0x2029
@@ -72,45 +78,6 @@ export function sharedDeckFromCards(
   return { ...(sharedName ? { name: sharedName } : {}), cards: [...grouped.values()] }
 }
 
-const toBase64Url = (bytes: Uint8Array) => {
-  let binary = ''
-  for (const byte of bytes) binary += String.fromCharCode(byte)
-  return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '')
-}
-
-const fromBase64Url = (text: string) => {
-  if (!/^[A-Za-z0-9_-]+$/.test(text)) throw invalid()
-  const binary = atob(text.replaceAll('-', '+').replaceAll('_', '/'))
-  return Uint8Array.from(binary, (character) => character.charCodeAt(0))
-}
-
-async function transform(
-  bytes: Uint8Array<ArrayBuffer>,
-  stream: CompressionStream | DecompressionStream,
-  limit = Infinity,
-) {
-  const reader = new Blob([bytes]).stream().pipeThrough(stream).getReader()
-  const chunks: Uint8Array[] = []
-  let size = 0
-  for (;;) {
-    const { done, value } = await reader.read()
-    if (done) break
-    size += value.length
-    if (size > limit) {
-      await reader.cancel().catch(() => undefined)
-      throw new SharedDeckError('This share link holds more than one deck can.')
-    }
-    chunks.push(value)
-  }
-  const output = new Uint8Array(size)
-  let offset = 0
-  for (const chunk of chunks) {
-    output.set(chunk, offset)
-    offset += chunk.length
-  }
-  return output
-}
-
 /** The URL-fragment payload for a deck: versioned, deflated JSON in base64url. */
 export async function encodeSharedDeck(deck: ImportedDeck) {
   const payload: Payload = {
@@ -126,8 +93,7 @@ export async function encodeSharedDeck(deck: ImportedDeck) {
       return entry
     }),
   }
-  const json = new TextEncoder().encode(JSON.stringify(payload))
-  return `${formatVersion}${toBase64Url(await transform(json, new CompressionStream('deflate-raw')))}`
+  return encodeLinkText(JSON.stringify(payload))
 }
 
 export const shareLinkFor = (base: string, payload: string) => {
@@ -205,27 +171,13 @@ function parsePayload(value: unknown): ImportedDeck {
     count(['commander', 'mainboard']) > shareLimits.mainDeckCards ||
     count(['sideboard']) > shareLimits.sideboardCards
   )
-    throw new SharedDeckError('This share link holds more than one deck can.')
+    throw failure('tooLarge')
   return { ...(name ? { name: name.trim() } : {}), cards }
 }
 
 /** Decodes an untrusted share payload into an import list, or throws `SharedDeckError`. */
 export async function decodeSharedDeck(payload: string): Promise<ImportedDeck> {
-  if (payload.length > shareLimits.encodedLength)
-    throw new SharedDeckError('This share link holds more than one deck can.')
-  if (!payload.startsWith(formatVersion))
-    throw new SharedDeckError('This share link comes from a newer or unknown version of the app.')
-  let json: string
-  try {
-    const bytes = await transform(
-      fromBase64Url(payload.slice(formatVersion.length)),
-      new DecompressionStream('deflate-raw'),
-      shareLimits.decodedBytes,
-    )
-    json = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-  } catch (error) {
-    throw error instanceof SharedDeckError ? error : invalid()
-  }
+  const json = await decodeLinkText(payload, shareLimits, failure)
   let parsed: unknown
   try {
     parsed = JSON.parse(json)

@@ -246,6 +246,7 @@ function routeEffectDeps(state: AppState) {
     reviewNavigationAllowed: state.reviewNavigationAllowed,
     setShowReviewExitPrompt: state.setShowReviewExitPrompt,
     setPendingSharePayload: state.setPendingSharePayload,
+    openOwnedCardsLink: state.openOwnedCardsLink,
   }
 }
 

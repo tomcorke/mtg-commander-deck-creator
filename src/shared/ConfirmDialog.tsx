@@ -46,12 +46,17 @@ function ConfirmDialog({
   )
 }
 
-/** Themed confirmation dialog; mounts inside <main> so dark and commander themes apply. */
+/**
+ * Themed confirmation dialog. It mounts beside the dialog that asked, so it paints above it even
+ * when that dialog sits outside <main>; otherwise inside <main>. Both keep the app's themes.
+ */
 export function confirmDialog(options: ConfirmOptions) {
   const opener = document.activeElement as HTMLElement | null
-  const host = (document.querySelector('main') ?? document.body).appendChild(
-    document.createElement('div'),
-  )
+  const host = (
+    opener?.closest('.modal-backdrop')?.parentElement ??
+    document.querySelector('main') ??
+    document.body
+  ).appendChild(document.createElement('div'))
   // A boxless host avoids page rules such as `main > div` creating a stacking context under the header.
   host.style.display = 'contents'
   const root = createRoot(host)

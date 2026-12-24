@@ -8,10 +8,19 @@ import { commanderLabel, commanderNames } from '../domain/commander-catalog.ts'
 import { printingOptions } from '../domain/printing.ts'
 import { shouldConfirmReviewNavigation, type AppHistoryState } from './routes.ts'
 import { sharePayloadFromHash } from '../domain/share-link.ts'
+import { ownedPayloadFromHash } from '../domain/owned-cards-link.ts'
 import { loadComboIndex } from '../adapters/combo-index.ts'
 import { reachableComboLinks, sameComboLinks, type ComboIndex } from '../domain/combo-index.ts'
 
 export type AppEffectsDeps = Record<string, any> & BuilderActionHost
+
+/** Opens the share or owned-cards link this fragment carries; null for an app route. */
+function linkOpener(hash: string, deps: AppEffectsDeps) {
+  const shared = sharePayloadFromHash(hash)
+  if (shared !== null) return () => deps.setPendingSharePayload(shared)
+  const owned = ownedPayloadFromHash(hash)
+  return owned === null ? null : () => deps.openOwnedCardsLink(owned)
+}
 
 export function useRouteEffects(deps: AppEffectsDeps) {
   const currentRoute = useRef<AppHistoryState | null>(null)
@@ -31,7 +40,6 @@ export function useRouteEffects(deps: AppEffectsDeps) {
     setShowReviewExitPrompt,
     showBuilder,
     activeModal,
-    setPendingSharePayload,
   } = deps
   useEffect(() => {
     const route = initialRoute ?? {
@@ -52,11 +60,11 @@ export function useRouteEffects(deps: AppEffectsDeps) {
       if (next.beneath) setBuilderModeReturn(next.beneath)
     }
     const handleRoute = (direction: 'back' | 'hash') => {
-      // A share link pasted into an open tab previews that deck over the current screen.
-      const sharePayload = sharePayloadFromHash(window.location.hash)
-      if (sharePayload !== null) {
+      // A share or owned-cards link pasted into an open tab opens over the current screen.
+      const openLink = linkOpener(window.location.hash, deps)
+      if (openLink) {
         if (currentRoute.current) writeRoute(currentRoute.current, true)
-        setPendingSharePayload(sharePayload)
+        openLink()
         return
       }
       const next = readRoute() ?? { app: appHistoryKey, view: 'start', modal: null, entry: false }
