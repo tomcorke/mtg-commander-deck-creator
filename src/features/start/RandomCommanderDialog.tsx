@@ -1,14 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
 
+import type { CommanderLimit } from '../../app/useOwnedCardsState.ts'
 import { fetchRandomScryfallCommander } from '../../adapters/scryfall.ts'
 import { toDeckCard, type DeckCard, type ScryfallCard } from '../../domain/card-model.ts'
-import { pickRandomCommander } from '../../domain/commander-discovery.ts'
+import {
+  discoverCommanders,
+  discoveredCards,
+  pickRandomCommander,
+} from '../../domain/commander-discovery.ts'
+import type { OwnedQuantities } from '../../domain/owned-cards.ts'
 import { commanderConstructionError } from '../../domain/commander-construction.ts'
 import { commanderKey } from '../../domain/commander-catalog.ts'
 import { CardDetailContent } from '../../shared/CardDetailContent.tsx'
 import { ModalCloseButton } from '../../shared/CardDetails.tsx'
 import { CardReference } from '../../shared/CardReference.tsx'
 import { useDialogFocus } from '../../shared/hooks.ts'
+import { IncludeUnownedButton, OwnedCommandersOption } from '../../shared/OwnedCommanders.tsx'
 import { IdentifiedThemes } from '../../shared/IdentifiedThemes.tsx'
 
 /** The Start screen's filtered results, offered when any commander filter is set (#486). */
@@ -29,8 +36,16 @@ function filteredScope({ status, cards, more }: FilteredCommanders) {
   return `your ${more ? 'first ' : ''}${count} filtered result${count === 1 ? '' : 's'}`
 }
 
-/** One draw at a time, from `pool` when given, else from every commander via Scryfall. */
-function useRandomCommander(pool: FilteredCommanders | undefined) {
+const drawOwned = async (owned: OwnedQuantities, previous?: string, signal?: AbortSignal) =>
+  pickRandomCommander(
+    discoveredCards(
+      await discoverCommanders({ theme: '', colours: [], search: '', owned }, signal),
+    ),
+    previous,
+  )
+
+/** One draw at a time: from `pool`, else from `owned` cards, else from every commander via Scryfall. */
+function useRandomCommander(pool: FilteredCommanders | undefined, owned?: OwnedQuantities) {
   const [card, setCard] = useState<DeckCard | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -44,10 +59,13 @@ function useRandomCommander(pool: FilteredCommanders | undefined) {
     const controller = new AbortController()
     const draw = cards
       ? Promise.resolve(pickRandomCommander(cards, previous.current))
-      : fetchRandomScryfallCommander(previous.current, controller.signal)
+      : owned
+        ? drawOwned(owned, previous.current, controller.signal)
+        : fetchRandomScryfallCommander(previous.current, controller.signal)
     void draw
       .then((result) => {
-        if (controller.signal.aborted || !result) return
+        if (controller.signal.aborted) return
+        if (!result) return setCard(null)
         previous.current = result.oracle_id
         const converted = toDeckCard(result)
         if (commanderConstructionError([converted]))
@@ -62,7 +80,7 @@ function useRandomCommander(pool: FilteredCommanders | undefined) {
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [roll, poolStatus, cards])
+  }, [roll, poolStatus, cards, owned])
   /** Clears the shown commander and draws again; a changed `pool` takes effect with it. */
   const reRoll = () => {
     setLoading(true)
@@ -71,7 +89,8 @@ function useRandomCommander(pool: FilteredCommanders | undefined) {
     setRoll((value) => value + 1)
   }
   return {
-    card,
+    // A pool that is reloading may no longer hold the last draw.
+    card: poolStatus === 'loading' ? null : card,
     loading: poolStatus === 'loading' || (poolStatus !== 'error' && loading),
     error:
       poolStatus === 'error'
@@ -85,11 +104,13 @@ function useRandomCommander(pool: FilteredCommanders | undefined) {
 function DrawSource({
   filtered,
   source,
+  owned,
   disabled,
   choose,
 }: {
   filtered?: FilteredCommanders
   source: Source
+  owned: boolean
   disabled: boolean
   choose: (source: Source) => void
 }) {
@@ -100,7 +121,7 @@ function DrawSource({
           <span>Draw from</span>
           {(
             [
-              ['all', 'All commanders'],
+              ['all', owned ? 'All owned commanders' : 'All commanders'],
               ['filters', 'My filters'],
             ] as const
           ).map(([value, label]) => (
@@ -119,13 +140,46 @@ function DrawSource({
       <p>
         {filtered && source === 'filters'
           ? `Discover a commander from ${filteredScope(filtered)}: ${filtered.summary}.`
-          : 'Discover a commander from all colours and themes, independent of your search filters.'}
+          : `Discover a commander ${owned ? 'you own ' : ''}from all colours and themes, independent of your search filters.`}
       </p>
     </>
   )
 }
 
-function NoFilteredMatches({ drawFromAll }: { drawFromAll: () => void }) {
+function NoMatches({
+  source,
+  owned,
+  drawFromAll,
+  includeUnowned,
+}: {
+  source: Source
+  owned: boolean
+  drawFromAll: () => void
+  includeUnowned: () => void
+}) {
+  if (owned)
+    return (
+      <div className="empty random-commander-empty" role="status">
+        <h3>
+          {source === 'filters'
+            ? 'No commanders you own match your filters'
+            : 'None of your owned cards can be your commander'}
+        </h3>
+        <p>
+          {source === 'filters'
+            ? 'Draw from all your owned commanders, or include commanders you don’t own.'
+            : 'Include commanders you don’t own to draw from every commander.'}
+        </p>
+        <div className="commander-widen-actions">
+          {source === 'filters' && (
+            <button className="export" type="button" onClick={drawFromAll}>
+              Draw from all owned commanders
+            </button>
+          )}
+          <IncludeUnownedButton onClick={includeUnowned} />
+        </div>
+      </div>
+    )
   return (
     <div className="empty random-commander-empty" role="status">
       <h3>No commanders match your filters</h3>
@@ -175,37 +229,63 @@ function useSelectCommander(
   return { select, selecting, selectionError, setSelectionError }
 }
 
+/** The dialog's draw: its source and owned limit, either of which draws again, and the selection. */
+function useDraw({
+  filtered,
+  limit,
+  chooseCommander,
+  onClose,
+}: {
+  filtered?: FilteredCommanders
+  limit: CommanderLimit
+  chooseCommander: (name: string) => Promise<boolean>
+  onClose: () => void
+}) {
+  const [source, setSource] = useState<Source>('all')
+  const pool = source === 'filters' ? filtered : undefined
+  const { card, loading, error, reRoll } = useRandomCommander(pool, limit.owned)
+  const selection = useSelectCommander(card, loading, chooseCommander, onClose)
+  const draw = () => {
+    selection.setSelectionError('')
+    reRoll()
+  }
+  return {
+    source,
+    draw,
+    chooseSource: (next: Source) => {
+      if (next === source) return
+      setSource(next)
+      draw()
+    },
+    chooseLimit: (active: boolean) => {
+      limit.setActive(active)
+      draw()
+    },
+    noMatches: !loading && !card && !error,
+    card,
+    loading,
+    error,
+    selection,
+  }
+}
+
 export function RandomCommanderDialog({
   onClose,
   chooseCommander,
   openCard,
   filtered,
+  limit,
 }: {
   onClose: () => void
   chooseCommander: (name: string) => Promise<boolean>
   openCard: (card: DeckCard) => void
   /** Absent when no Start filter is set: the draw is then always from every commander. */
   filtered?: FilteredCommanders
+  limit: CommanderLimit
 }) {
-  const [source, setSource] = useState<Source>('all')
-  const pool = source === 'filters' ? filtered : undefined
-  const { card, loading, error, reRoll } = useRandomCommander(pool)
-  const noMatches = pool?.status === 'idle' && !pool.cards.length
-  const { select, selecting, selectionError, setSelectionError } = useSelectCommander(
-    card,
-    loading,
-    chooseCommander,
-    onClose,
-  )
-  const draw = () => {
-    setSelectionError('')
-    reRoll()
-  }
-  const chooseSource = (next: Source) => {
-    if (next === source) return
-    setSource(next)
-    draw()
-  }
+  const { source, draw, chooseSource, chooseLimit, noMatches, card, loading, error, selection } =
+    useDraw({ filtered, limit, chooseCommander, onClose })
+  const { select, selecting, selectionError } = selection
   const close = () => {
     if (!selecting) onClose()
   }
@@ -232,11 +312,20 @@ export function RandomCommanderDialog({
         <DrawSource
           filtered={filtered}
           source={source}
+          owned={limit.active}
           disabled={selecting}
           choose={chooseSource}
         />
+        <OwnedCommandersOption limit={limit} onChange={chooseLimit} disabled={selecting} />
         {loading && <p role="status">Finding a random commander…</p>}
-        {noMatches && <NoFilteredMatches drawFromAll={() => chooseSource('all')} />}
+        {noMatches && (
+          <NoMatches
+            source={source}
+            owned={limit.active}
+            drawFromAll={() => chooseSource('all')}
+            includeUnowned={() => chooseLimit(false)}
+          />
+        )}
         {error && (
           <p className="form-error" role="alert">
             {error}

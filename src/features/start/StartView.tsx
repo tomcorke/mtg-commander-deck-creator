@@ -8,6 +8,8 @@ import {
 } from 'react'
 import { flushSync } from 'react-dom'
 import { toDeckCard, type ScryfallCard, type ScryfallSet } from '../../domain/card-model.ts'
+import type { CommanderLimit } from '../../app/useOwnedCardsState.ts'
+import { OwnedCommandersOption } from '../../shared/OwnedCommanders.tsx'
 import { canAddPartner } from '../../domain/commander-pairing.ts'
 import { PartnerDialog } from './PartnerDialog.tsx'
 import { ColourIdentityFilter } from './ColourIdentityFilter.tsx'
@@ -302,6 +304,8 @@ type StartViewProps = {
   savedDecksModal: ReactNode
   workspaceNotice: ReactNode
   importModal: ReactNode
+  ownedCardsModal: ReactNode
+  commanderLimit: CommanderLimit
   theme: string
   declareTheme: (name: string) => void
   chooseTheme: (name: string) => void
@@ -344,13 +348,18 @@ type Discovery = ReturnType<typeof useCommanderDiscovery>
 /**
  * The order phrase for `sort`. Popularity follows EDHREC deck counts once every shown identity's
  * list has loaded (#514). Until then, and for commanders those lists omit, it falls back to
- * Scryfall's EDHREC rank, which also counts decks using a card in the 99.
+ * Scryfall's EDHREC rank, which also counts decks using a card in the 99. Owned commanders from
+ * the local card index have no rank, so they fall back to name.
  */
 const sortOrder = (sort: CommanderSort, discovery: Discovery, pages: number) =>
-  sort === 'popularity' && discovery.popularity === 'rank'
-    ? 'EDHREC rank until deck counts load'
-    : // Each fetched Scryfall page reorders on its own (#485).
-      `${commanderSorts[sort].order}${sort === 'popularity' && pages > 1 ? ', within each batch of 175 by EDHREC rank' : ''}`
+  sort === 'popularity' && discovery.unranked
+    ? discovery.popularity === 'rank'
+      ? 'name until EDHREC deck counts load'
+      : 'EDHREC deck count, then name for commanders without a count'
+    : sort === 'popularity' && discovery.popularity === 'rank'
+      ? 'EDHREC rank until deck counts load'
+      : // Each fetched Scryfall page reorders on its own (#485).
+        `${commanderSorts[sort].order}${sort === 'popularity' && pages > 1 ? ', within each batch of 175 by EDHREC rank' : ''}`
 type BroaderDiscovery = NonNullable<Discovery['broader']>
 
 /** Scryfall's match count while more pages remain, otherwise the commanders found. */
@@ -370,6 +379,7 @@ function DiscoveryHeading({
   setSort,
   filters,
   random,
+  owned,
   guide,
 }: {
   discovery: Discovery
@@ -378,6 +388,7 @@ function DiscoveryHeading({
   /** Active filter summary, or '' when nothing is filtered. */
   filters: string
   random: ReactNode
+  owned: ReactNode
   guide: ReactNode
 }) {
   const reason = discovery.status === 'idle' ? discovery.suggestions[0]?.reason : undefined
@@ -424,6 +435,7 @@ function DiscoveryHeading({
             </select>
           </label>
         </div>
+        {owned}
         {guide}
         <p className="commander-insight-note">
           Themes are app estimates from card type and rules text; other strategies may fit. Deck
@@ -475,6 +487,10 @@ function colourWidening({
 function widenActions(props: StartViewProps, setLabel: (code: string) => string) {
   const theme = [props.theme, ...props.extraCreatureTypes].filter(Boolean).join(' + ')
   return [
+    props.commanderLimit.active && {
+      label: 'Include commanders I don’t own',
+      widen: () => props.commanderLimit.setActive(false),
+    },
     ...colourWidening(props),
     theme && {
       label: `Remove ${theme} theme`,
@@ -514,6 +530,54 @@ function WidenButtons({ actions }: { actions: ReturnType<typeof widenActions> })
       {label}
     </button>
   ))
+}
+
+/** Stands in for a theme's empty picks while its broader section has commanders. */
+function NoPickedCommanders({ owned, theme }: { owned: boolean; theme: string }) {
+  return (
+    <p className="discovery-status">
+      {owned
+        ? `You own none of the commanders picked for ${theme} decks that match these filters.`
+        : `None of the commanders picked for ${theme} decks match these filters.`}
+    </p>
+  )
+}
+
+/** The empty grid: why nothing matches, and one-click ways out. */
+function NoCommanders({
+  owned,
+  filtered,
+  widen,
+  clearFilters,
+}: {
+  owned: boolean
+  filtered: boolean
+  widen: ReturnType<typeof widenActions>
+  clearFilters: () => void
+}) {
+  const title = !owned
+    ? 'No commanders match these filters'
+    : filtered
+      ? 'No commanders you own match these filters'
+      : 'None of your owned cards can be your commander'
+  return (
+    <div className="empty">
+      <h3>{title}</h3>
+      <p>
+        {owned && 'Include commanders you don’t own to see every match. '}
+        {filtered &&
+          'Change the colour identity or its match, remove a theme, set or mana value limit, or try different name or rules text. Curated themes are a limited selection.'}
+      </p>
+      <div className="commander-widen-actions">
+        <WidenButtons actions={widen} />
+        {filtered && (
+          <button className="export" type="button" onClick={clearFilters}>
+            Clear filters
+          </button>
+        )}
+      </div>
+    </div>
+  )
 }
 
 /**
@@ -575,8 +639,15 @@ export function StartView(props: StartViewProps) {
   )
   const [sort, setSort] = useState<CommanderSort>('popularity')
   const { darkMode } = useVisualPreferences()
+  const limit = props.commanderLimit
   const discovery = useCommanderDiscovery(
-    { ...props, creatureTypes: props.extraCreatureTypes, sets: props.commanderSets, sort },
+    {
+      ...props,
+      creatureTypes: props.extraCreatureTypes,
+      sets: props.commanderSets,
+      sort,
+      owned: limit.owned,
+    },
     true,
     true,
   )
@@ -625,10 +696,13 @@ export function StartView(props: StartViewProps) {
     )
   const summary = filterSummary(props, setLabel)
   const filtered = summary !== 'All commanders' || Boolean(props.search || props.rulesText)
-  const headerFilters =
-    summary === 'All commanders'
-      ? ''
-      : `${summary}${props.theme && props.search.trim().length >= 2 ? ' · Searching within this theme' : ''}`
+  const headerFilters = [
+    limit.active && 'Only commanders you own',
+    summary !== 'All commanders' &&
+      `${summary}${props.theme && props.search.trim().length >= 2 ? ' · Searching within this theme' : ''}`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
   const total = discovery.count + (discovery.broader?.count ?? 0)
   // The empty grid carries its own Clear filters, so the panel's steps aside to keep one on screen.
   const noMatches = discovery.status === 'idle' && !total
@@ -681,11 +755,13 @@ export function StartView(props: StartViewProps) {
       {props.workspaceNotice}
       {props.savedDecksModal}
       {props.importModal}
+      {props.ownedCardsModal}
       {randomCommanderOpen && (
         <RandomCommanderDialog
           onClose={() => setRandomCommanderOpen(false)}
           chooseCommander={props.chooseCommander}
           openCard={props.openCardReference}
+          limit={limit}
           filtered={
             summary === 'All commanders'
               ? undefined
@@ -704,6 +780,7 @@ export function StartView(props: StartViewProps) {
           onClose={() => setPartnerFor(null)}
           chooseCommander={props.chooseCommander}
           openCard={props.openCardReference}
+          limit={limit}
         />
       )}
       {primerOpen && <CommanderPrimerDialog onClose={() => setPrimerOpen(false)} />}
@@ -899,6 +976,20 @@ export function StartView(props: StartViewProps) {
                 Random commander
               </button>
             }
+            owned={
+              <OwnedCommandersOption
+                limit={limit}
+                setup={
+                  <button
+                    className="export"
+                    type="button"
+                    onClick={() => props.openModal('owned-cards')}
+                  >
+                    Add owned cards
+                  </button>
+                }
+              />
+            }
             guide={
               <label className="intro-guide-option">
                 <input
@@ -911,9 +1002,7 @@ export function StartView(props: StartViewProps) {
             }
           />
           {discovery.status === 'idle' && !discovery.count && total > 0 && (
-            <p className="discovery-status">
-              None of the commanders picked for {props.theme} decks match these filters.
-            </p>
+            <NoPickedCommanders owned={limit.active} theme={props.theme} />
           )}
           <div className="commander-grid">
             {discovery.status === 'loading' && <CommanderTilePlaceholders />}
@@ -925,19 +1014,12 @@ export function StartView(props: StartViewProps) {
             </p>
           )}
           {noMatches && (
-            <div className="empty">
-              <h3>No commanders match these filters</h3>
-              <p>
-                Change the colour identity or its match, remove a theme, set or mana value limit, or
-                try different name or rules text. Curated themes are a limited selection.
-              </p>
-              <div className="commander-widen-actions">
-                <WidenButtons actions={widen} />
-                <button className="export" type="button" onClick={clearFilters}>
-                  Clear filters
-                </button>
-              </div>
-            </div>
+            <NoCommanders
+              owned={limit.active}
+              filtered={filtered}
+              widen={widen}
+              clearFilters={clearFilters}
+            />
           )}
           {discovery.status === 'idle' && (
             <CommanderPagination label="Commander result pages" matches={discovery} />

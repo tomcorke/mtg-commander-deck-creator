@@ -187,3 +187,8 @@ export const fetchLocalCards = source.query
 export const countLocalCards = source.count
 export const localCardsIfReady = source.ifReady
 export const localCardIndexStatus = source.status
+/** Every indexed card with one of these `cardNameKey` names, or null without the index. */
+export async function fetchLocalCardsByName(names: string[]): Promise<ScryfallCard[] | null> {
+  const cards = await source.query({ colours: ['W', 'U', 'B', 'R', 'G'], names })
+  return source.status().state === 'unavailable' ? null : cards
+}

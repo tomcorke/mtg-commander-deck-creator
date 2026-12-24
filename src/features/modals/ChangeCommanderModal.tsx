@@ -1,9 +1,17 @@
-import { useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
+import { useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 
 import { useCommanderDiscovery, usePartnerDiscovery } from '../../app/useCommanderDiscovery.ts'
+import type { CommanderLimit } from '../../app/useOwnedCardsState.ts'
+import { isOwned, type OwnedQuantities } from '../../domain/owned-cards.ts'
+import { IncludeUnownedButton, OwnedCommandersOption } from '../../shared/OwnedCommanders.tsx'
 import { CommanderPagination } from '../../shared/CommanderPagination.tsx'
 import { commanderNames } from '../../domain/commander-catalog.ts'
-import { toDeckCard, type DeckCard, type ScryfallCard } from '../../domain/card-model.ts'
+import {
+  cardNameKey,
+  toDeckCard,
+  type DeckCard,
+  type ScryfallCard,
+} from '../../domain/card-model.ts'
 import { canAddPartner, pairingLabel } from '../../domain/commander-pairing.ts'
 import {
   cardColourIdentity,
@@ -99,6 +107,9 @@ type Props = {
   commanderColours: string[]
   openCard: (card: DeckCard) => void
   changeCommander: (card: DeckCard, keepOutgoing: boolean, partner?: DeckCard) => void
+  limit: CommanderLimit
+  /** Every owned card, whether or not the limit applies. */
+  ownedCards: OwnedQuantities
 }
 
 const sameNames = (left: string[], right: string[]) =>
@@ -154,6 +165,8 @@ function PartnerStep({
   choosePartner,
   back,
   skip,
+  limit,
+  chooseLimit,
 }: {
   selected: Choice
   partner: Choice | null
@@ -163,8 +176,10 @@ function PartnerStep({
   choosePartner: (choice: Choice) => void
   back: () => void
   skip: () => void
+  limit: CommanderLimit
+  chooseLimit: (active: boolean) => void
 }) {
-  const discovery = usePartnerDiscovery(selected.raw)
+  const discovery = usePartnerDiscovery(selected.raw, limit.owned)
   const info = (card: ScryfallCard) =>
     commandersPromotionInfo([selected.card, toDeckCard(card)], remaining)
   return (
@@ -179,6 +194,8 @@ function PartnerStep({
       <PartnerChoices
         first={selected.raw}
         discovery={discovery}
+        limit={limit}
+        chooseLimit={chooseLimit}
         openCard={openCard}
         selected={partner?.card.name}
         action={(card) => {
@@ -305,9 +322,12 @@ export function ChangeCommander({
   commanderColours,
   openCard,
   changeCommander,
+  limit: savedLimit,
+  ownedCards,
 }: Props) {
   const [open, setOpen] = useState(false)
   const current = commanderNames(commander)
+  const limit = useLimitWithCurrent(savedLimit, commander)
   const remaining = deck.filter((card) => !current.includes(card.name))
   const required = [...new Set(remaining.flatMap((card) => cardColourIdentity(card)))]
   const [colours, setColours] = useState<string[]>([])
@@ -316,13 +336,24 @@ export function ChangeCommander({
   const [selected, setSelected] = useState<Choice | null>(null)
   const [partner, setPartner] = useState<Choice | null>(null)
   const [step, setStep] = useState<'commanders' | 'partner'>('commanders')
-  const discovery = useCommanderDiscovery({ theme: '', colours, search }, open)
+  const discovery = useCommanderDiscovery({ theme: '', colours, search, owned: limit.owned }, open)
   const close = () => setOpen(false)
   const dialog = useDialogFocus(open, close)
   const choose = (choice: Choice) => {
     setSelected(choice)
     setPartner(null)
     if (canAddPartner(choice.card)) setStep('partner')
+  }
+  // Turning the limit on drops an unowned choice, which the list no longer offers.
+  const chooseLimit = (active: boolean) => {
+    const offered = ({ card }: Choice) =>
+      current.includes(card.name) || isOwned(ownedCards, card.name)
+    if (active && selected && !offered(selected)) {
+      setSelected(null)
+      setPartner(null)
+      setStep('commanders')
+    } else if (active && partner && !offered(partner)) setPartner(null)
+    limit.setActive(active)
   }
 
   return (
@@ -375,6 +406,8 @@ export function ChangeCommander({
                   setPartner(null)
                   setStep('commanders')
                 }}
+                limit={limit}
+                chooseLimit={chooseLimit}
               />
             ) : (
               <CommanderStep
@@ -389,6 +422,8 @@ export function ChangeCommander({
                 selected={selected?.card.name}
                 choose={choose}
                 openCard={openCard}
+                limit={limit}
+                chooseLimit={chooseLimit}
               />
             )}
             {selected && (
@@ -421,6 +456,38 @@ export function ChangeCommander({
   )
 }
 
+/** The deck's own commanders stay choosable under the limit, so an unowned one can gain a partner. */
+function useLimitWithCurrent(limit: CommanderLimit, commander: string): CommanderLimit {
+  return useMemo(
+    () =>
+      limit.owned
+        ? {
+            ...limit,
+            owned: {
+              ...limit.owned,
+              ...Object.fromEntries(
+                commanderNames(commander).map((name) => [cardNameKey(name), 1] as const),
+              ),
+            },
+          }
+        : limit,
+    [limit, commander],
+  )
+}
+
+function NoMatches({ owned, includeUnowned }: { owned: boolean; includeUnowned: () => void }) {
+  return (
+    <div className="discovery-status">
+      <p role="status">
+        {owned
+          ? 'No other commander you own matches. Include commanders you don’t own, add a colour, or change the name.'
+          : 'No commanders match. Add a colour or change the name.'}
+      </p>
+      {owned && <IncludeUnownedButton onClick={includeUnowned} />}
+    </div>
+  )
+}
+
 /** The commander search: colours, name, and the result grid with its pages. */
 function CommanderStep({
   required,
@@ -434,6 +501,8 @@ function CommanderStep({
   selected,
   choose,
   openCard,
+  limit,
+  chooseLimit,
 }: {
   required: string[]
   colours: string[]
@@ -446,7 +515,15 @@ function CommanderStep({
   selected?: string
   choose: (choice: Choice) => void
   openCard: (card: DeckCard) => void
+  limit: CommanderLimit
+  chooseLimit: (active: boolean) => void
 }) {
+  const noMatches =
+    discovery.status === 'idle' &&
+    // The current commander is listed even when unowned, so it alone is not a match.
+    (limit.active
+      ? discovery.loaded.every(({ name }) => current.includes(name))
+      : !discovery.suggestions.length)
   return (
     <>
       <p className="import-help">
@@ -474,6 +551,12 @@ function CommanderStep({
           autoComplete="off"
         />
       </label>
+      <OwnedCommandersOption
+        limit={limit}
+        onChange={chooseLimit}
+        help="Your current commander stays listed even if you don’t own it."
+        setup={<p>Import your owned cards in Recommendation settings to use this.</p>}
+      />
       <p className="change-commander-count" role="status">
         {discovery.status === 'loading' && 'Finding legal commanders…'}
         {/* The empty state names the zero itself. */}
@@ -494,11 +577,7 @@ function CommanderStep({
           {discovery.error} Change a colour or the name, or reload the page.
         </p>
       )}
-      {discovery.status === 'idle' && !discovery.suggestions.length && (
-        <p className="discovery-status" role="status">
-          No commanders match. Add a colour or change the name.
-        </p>
-      )}
+      {noMatches && <NoMatches owned={limit.active} includeUnowned={() => chooseLimit(false)} />}
       {discovery.status === 'idle' && (
         <CommanderPagination label="Commander result pages" matches={discovery} />
       )}

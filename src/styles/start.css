@@ -345,6 +345,38 @@
 .dark .intro-guide-option {
   border-color: var(--border-subtle);
 }
+/* Limits commander choice to owned cards, in Start's heading and the commander dialogs. */
+.owned-commanders-option {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: 12px;
+}
+.owned-commanders-option label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--type-body);
+}
+.owned-commanders-option input {
+  margin: 0;
+  accent-color: var(--commander-accent, var(--action-fill));
+}
+.owned-commanders-option p {
+  min-height: 0;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--type-data);
+}
+.commander-discovery-heading > .owned-commanders-option {
+  flex-basis: 100%;
+  margin: 0;
+}
+/* Lines up with the builder-guide checkbox below it. */
+.commander-discovery-heading > .owned-commanders-option input {
+  margin: 3px 3px 3px 4px;
+}
 /* Outranks the dark .export text colour so the placeholder button stays blank. */
 .dark .commander-tile-placeholder .placeholder-text {
   color: transparent;

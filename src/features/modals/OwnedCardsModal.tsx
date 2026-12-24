@@ -170,7 +170,8 @@ function OnlyOwnedOption({
         <span>Recommend only cards I own</span>
       </label>
       <p className="import-help owned-cards-only-help" id={id}>
-        Commander choice, card search and basic lands are not limited. Change this any time in
+        Card search and basic lands are not limited. Commander choice has its own option, “Only
+        commanders I own”, on the start screen and in Change commander. Change this one any time in
         Recommendation settings.
       </p>
     </>
@@ -441,7 +442,8 @@ export function OwnedCardsModal({
     <OwnedCardsDialog closeModal={closeModal}>
       <p className="import-help">
         Your owned cards stay in this browser; nothing is uploaded. Recommendation settings can
-        prefer them or offer only them, and Export can list the cards you still need.
+        prefer them or offer only them, commander choice can be limited to them, and Export can list
+        the cards you still need.
       </p>
       <ImportOwnedCards
         ownedCardList={ownedCardList}

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { usePartnerDiscovery } from '../../app/useCommanderDiscovery.ts'
+import type { CommanderLimit } from '../../app/useOwnedCardsState.ts'
 import { toDeckCard, type DeckCard, type ScryfallCard } from '../../domain/card-model.ts'
 import { commanderKey } from '../../domain/commander-catalog.ts'
 import { pairingLabel } from '../../domain/commander-pairing.ts'
@@ -18,14 +19,16 @@ export function PartnerDialog({
   onClose,
   chooseCommander,
   openCard,
+  limit,
 }: {
   first: ScryfallCard
   onClose: () => void
   chooseCommander: (name: string) => Promise<boolean>
   openCard: (card: DeckCard) => void
+  limit: CommanderLimit
 }) {
   const leader = toDeckCard(first)
-  const discovery = usePartnerDiscovery(first)
+  const discovery = usePartnerDiscovery(first, limit.owned)
   const [choosing, setChoosing] = useState(false)
   const [error, setError] = useState('')
   const close = () => {
@@ -72,6 +75,8 @@ export function PartnerDialog({
         <PartnerChoices
           first={first}
           discovery={discovery}
+          limit={limit}
+          disabled={choosing}
           openCard={openCard}
           action={(card) => (
             <button

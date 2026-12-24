@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import type { ScryfallCard } from './card-model.ts'
+import { cardNameKey, type ScryfallCard } from './card-model.ts'
 import {
   discoverCommanders,
+  discoverPartners,
   discoveredCards,
   discoveryNames,
   discoveryQueries,
@@ -465,4 +466,101 @@ test('random commander draws from loaded results, once per Oracle card, avoiding
     pickRandomCommander([], undefined, () => 0),
     undefined,
   )
+})
+
+const ownedOf = (...names: string[]) =>
+  Object.fromEntries(names.map((name) => [cardNameKey(name), 1]))
+const unused = async (): Promise<never> => {
+  throw new Error('Owned commanders must not reach Scryfall here')
+}
+
+test('owned commanders come from the local index alone, complete, filtered and in name order', async () => {
+  const names: string[][] = []
+  const local = async (requested: string[]) => {
+    names.push(requested)
+    return [
+      card('Zed', { released_at: '2020-01-01' }),
+      card('Azure', { color_identity: ['U'] }),
+      card('Beta // Back', { released_at: '2021-01-01' }),
+      card('Not a leader', { type_line: 'Creature — Human' }),
+      card('Preview', { released_at: '2999-01-01' }),
+    ]
+  }
+  const owned = ownedOf('Zed', 'Azure', 'Beta', 'Not a leader', 'Preview')
+  const find = async (changes: Partial<Parameters<typeof discoverCommanders>[0]>) => {
+    const found = await discoverCommanders(
+      { theme: '', colours: [], search: '', sort: 'popularity', owned, ...changes },
+      undefined,
+      { search: unused, hydrate: unused, local },
+    )
+    assert.equal(found.more, false)
+    assert.equal(found.unranked, true)
+    return found.commanders.map(({ card }) => card.name)
+  }
+  assert.deepEqual(await find({}), ['Azure', 'Beta // Back', 'Zed'])
+  assert.deepEqual(names[0].toSorted(), Object.keys(owned).toSorted())
+  assert.deepEqual(await find({ colours: ['U'] }), ['Azure'])
+  assert.deepEqual(await find({ search: 'zed' }), ['Zed'])
+  assert.deepEqual(await find({ sort: 'newest' }), ['Beta // Back', 'Zed', 'Azure'])
+  assert.deepEqual(await find({ search: 'Nobody' }), [])
+})
+
+test('owned theme, set and index-less searches read every page and never send owned names', async () => {
+  const queries: string[] = []
+  const pages = [
+    { data: [card('Unowned one'), card('Owned one')], has_more: true, total_cards: 4 },
+    { data: [card('Unowned two'), card('Owned two')], has_more: false, total_cards: 4 },
+  ]
+  const providers = {
+    search: async (query: string, ...rest: unknown[]) => {
+      queries.push(query)
+      return pages[Number(rest[3]) - 1]
+    },
+    hydrate: async () => [card('Owned pick'), card('Unowned pick')],
+    local: async () => null,
+  }
+  const owned = ownedOf('Owned one', 'Owned two', 'Owned pick')
+  const base = { theme: '', colours: [], search: '', owned }
+  for (const filters of [base, { ...base, sets: ['tst'] }, { ...base, theme: 'Equipment' }]) {
+    const found = await discoverCommanders(filters, undefined, providers)
+    assert.deepEqual(
+      found.commanders.map(({ card }) => card.name),
+      ['Owned one', 'Owned two'],
+    )
+    assert.equal(found.more, false)
+    assert.equal(found.next, undefined)
+    assert.equal(found.total, undefined, "Scryfall's count includes unowned commanders")
+  }
+  const curated = await discoverCommanders({ ...base, theme: 'Tokens' }, undefined, providers)
+  assert.deepEqual(
+    curated.commanders.map(({ card }) => card.name),
+    ['Owned pick'],
+  )
+  assert.deepEqual(
+    curated.broader?.commanders.map(({ card }) => card.name),
+    ['Owned one', 'Owned two'],
+  )
+  assert(queries.every((query) => !/owned/i.test(query)))
+})
+
+test('owned partners are the legal owned pairs, from the index or a filtered search', async () => {
+  const partner = (name: string) => card(name, { oracle_text: 'Partner' })
+  const leader = partner('Leader')
+  const pool = [leader, partner('Owned mate'), card('Owned loner'), partner('Unowned mate')]
+  const owned = ownedOf('Leader', 'Owned mate', 'Owned loner')
+  const indexed = await discoverPartners(leader, undefined, unused, owned, async () => pool)
+  const searched = await discoverPartners(
+    leader,
+    undefined,
+    async () => pool,
+    owned,
+    async () => null,
+  )
+  for (const found of [indexed, searched])
+    assert.deepEqual(
+      found.commanders.map(({ card }) => card.name),
+      ['Owned mate'],
+    )
+  const every = await discoverPartners(leader, undefined, async () => pool)
+  assert.equal(every.commanders.length, 2, 'without the limit every legal partner is offered')
 })

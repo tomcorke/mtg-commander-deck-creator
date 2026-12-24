@@ -4,11 +4,13 @@ import {
   searchScryfallPageCached,
   type CardListResponse,
 } from '../adapters/scryfall.ts'
+import { fetchLocalCardsByName } from '../adapters/local-card-index.ts'
 import { themeCommanders, themeSearchTerm } from './commander-catalog.ts'
 import { creatureTypeForTheme, creatureTypeTags } from './creature-types.ts'
 import { commanderConstructionError } from './commander-construction.ts'
 import { partnerSearchScope } from './commander-pairing.ts'
 import { cardNameKey, toDeckCard, type ScryfallCard } from './card-model.ts'
+import { isOwned, type OwnedQuantities } from './owned-cards.ts'
 import { identityTerm, matchesIdentity, type ColourMatch } from './colour-identity.ts'
 
 export type DiscoveryFilters = {
@@ -27,6 +29,8 @@ export type DiscoveryFilters = {
   sets?: string[]
   /** Result order; absent keeps search or curated order. */
   sort?: CommanderSort
+  /** Only commanders among these owned cards; absent means any commander. */
+  owned?: OwnedQuantities
 }
 export type CommanderSort = 'popularity' | 'name' | 'manaValue' | 'newest'
 /** Scryfall's order for each sort; each sorts in that key's natural direction. */
@@ -58,6 +62,8 @@ export type CommanderMatches = {
   more: boolean
   total?: number
   batches?: number[]
+  /** The local card index supplied these, without EDHREC ranks: popularity starts in name order. */
+  unranked?: boolean
   next?: (signal?: AbortSignal) => Promise<CommanderMatches>
 }
 /**
@@ -195,6 +201,7 @@ export function filterCommanders(cards: ScryfallCard[], filters: DiscoveryFilter
       )
     )
       return false
+    if (filters.owned && !isOwned(filters.owned, card.name)) return false
     if (search.length >= 2 && !card.name.toLowerCase().includes(search)) return false
     if (rulesText.length >= 2 && !cardRulesText(card).includes(rulesText)) return false
     if (filters.maxManaValue != null && !((card.cmc ?? Infinity) <= filters.maxManaValue))
@@ -235,13 +242,75 @@ type PageSearch = (
   page: number,
 ) => Promise<CardListResponse>
 
+type DiscoveryProviders = {
+  search: PageSearch
+  hydrate: typeof fetchScryfallCardsByIdentifiers
+  /** Local cards by name, so finding owned commanders never sends the owned list anywhere. */
+  local?: typeof fetchLocalCardsByName
+}
+
+/**
+ * Legal commanders for `filters`. With `owned`, every match is found at once: from the local card
+ * index, or by filtering all pages when a theme or set needs Scryfall's search or the index is missing.
+ */
 export async function discoverCommanders(
   filters: DiscoveryFilters,
   signal?: AbortSignal,
-  providers: {
-    search: PageSearch
-    hydrate: typeof fetchScryfallCardsByIdentifiers
-  } = { search: searchScryfallPageCached, hydrate: fetchScryfallCardsByIdentifiers },
+  providers: DiscoveryProviders = {
+    search: searchScryfallPageCached,
+    hydrate: fetchScryfallCardsByIdentifiers,
+    local: fetchLocalCardsByName,
+  },
+): Promise<CommanderDiscovery> {
+  if (!filters.owned) return searchCommanders(filters, signal, providers)
+  if (!filters.theme && !filters.sets?.length) {
+    const cards = await ownedLocalCards(filters.owned, providers.local)
+    signal?.throwIfAborted()
+    if (cards) {
+      const commanders = filterCommanders(cards, filters).map((card) => ({ card, reason: '' }))
+      const sort = filters.sort === 'popularity' ? 'name' : filters.sort
+      return { commanders: orderCommanders(commanders, sort), more: false, unranked: true }
+    }
+  }
+  const { broader, ...matches } = await searchCommanders(filters, signal, providers)
+  const all = await allPages(matches, filters.sort, signal)
+  if (!broader) return all
+  return {
+    ...all,
+    broader: {
+      ...(await allPages(broader, filters.sort, signal)),
+      heading: broader.heading,
+    },
+  }
+}
+
+/** The owned cards the local index knows, released ones only, in name order; null without it. */
+async function ownedLocalCards(owned: OwnedQuantities, local = fetchLocalCardsByName) {
+  const today = new Date().toISOString().slice(0, 10)
+  const cards = await local(Object.keys(owned))
+  return (
+    cards &&
+    cards
+      .filter(({ released_at }) => !released_at || released_at <= today)
+      .toSorted((left, right) => left.name.localeCompare(right.name))
+  )
+}
+
+/** Reads every remaining page, then orders the matches as one batch. */
+async function allPages(
+  first: CommanderMatches,
+  sort: CommanderSort | undefined,
+  signal?: AbortSignal,
+): Promise<CommanderMatches> {
+  let matches = first
+  while (matches.next) matches = await matches.next(signal)
+  return { commanders: orderCommanders(matches.commanders, sort), more: matches.more }
+}
+
+async function searchCommanders(
+  filters: DiscoveryFilters,
+  signal: AbortSignal | undefined,
+  providers: DiscoveryProviders,
 ): Promise<CommanderDiscovery> {
   const types = creatureTypeForTheme(filters.theme)
     ? [filters.theme, ...(filters.creatureTypes ?? [])]
@@ -399,24 +468,31 @@ export const orderByDeckCount = (
 /**
  * Every legal second commander for `first`, most popular first: Scryfall finds cards with a
  * matching partner ability, then the shared construction check keeps only legal pairs (#487).
+ * With `owned`, only cards the player owns, by name from the local card index when it is available.
  */
 export async function discoverPartners(
   first: ScryfallCard,
   signal?: AbortSignal,
   search = searchScryfallCached,
+  owned?: OwnedQuantities,
+  local = fetchLocalCardsByName,
 ): Promise<CommanderMatches> {
   const leader = toDeckCard(first)
   const scope = partnerSearchScope(leader)
   if (!scope) return { commanders: [], more: false }
-  const cards = await search(`legal:commander date<=today (${scope})`, fetch, signal, 'edhrec')
+  const indexed = owned && (await ownedLocalCards(owned, local))
+  signal?.throwIfAborted()
+  const cards =
+    indexed ?? (await search(`legal:commander date<=today (${scope})`, fetch, signal, 'edhrec'))
   signal?.throwIfAborted()
   const commanders = cards
     .filter((card) => {
+      if (owned && !isOwned(owned, card.name)) return false
       const partner = toDeckCard(card)
       return !commanderConstructionError([leader, partner])
     })
     .map((card) => ({ card, reason: `Partners with ${first.name}` }))
-  return { commanders, more: cards.length >= scryfallPageSize }
+  return { commanders, more: !indexed && cards.length >= scryfallPageSize }
 }
 
 /** Every fetched commander in `found`, curated picks then broader matches, once per Oracle card. */
