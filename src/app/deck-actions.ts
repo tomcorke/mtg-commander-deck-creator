@@ -988,13 +988,18 @@ async function fetchImportedCards(cards: ImportedDeck['cards'], signal: AbortSig
   return fetched
 }
 
+function validateBrawlImport(source: ImportedDeck) {
+  if (source.cards.some((card) => card.board === 'sideboard'))
+    throw new Error('Arena Brawl decks cannot have a sideboard.')
+  if (source.cards.reduce((total, entry) => total + entry.quantity, 0) > 100)
+    throw new Error('Arena Brawl decks cannot exceed 100 cards including the commander.')
+}
 export async function resolveImportedCards(
   source: ImportedDeck,
   signal: AbortSignal,
   skipMissing: boolean,
 ) {
-  if (source.deckFormat === 'brawl' && source.cards.some((card) => card.board === 'sideboard'))
-    throw new Error('Arena Brawl decks cannot have a sideboard.')
+  if (source.deckFormat === 'brawl') validateBrawlImport(source)
   let imported = source
   const commanderEntries = imported.cards.filter(({ board }: any) => board === 'commander')
   if (!commanderEntries.length) throw new Error('Mark commander with a COMMANDER section.')

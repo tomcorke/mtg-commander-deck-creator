@@ -49,15 +49,17 @@ function hasEligibleLegendaryType(typeLine: string, hasPowerToughness: boolean) 
 }
 
 export function isCommanderCandidate(card: CommanderCandidate, format?: DeckFormat) {
+  const hasPowerToughness = Boolean(card.power || card.toughness)
   if (format === 'brawl')
     return typeLines(card).some(
-      (line) => /\bLegendary\b/.test(line) && /\b(Creature|Planeswalker)\b/.test(line),
+      (line) =>
+        hasEligibleLegendaryType(line, hasPowerToughness) ||
+        (/\bLegendary\b/.test(line) && /\bPlaneswalker\b/.test(line)),
     )
   const text =
     card.faces[0]?.detail ?? (card.faces.length ? card.detail.split('\n')[0] : card.detail)
   if (/can be your commander/i.test(text)) return true
   if (card.name === 'Grist, the Hunger Tide') return true
-  const hasPowerToughness = Boolean(card.power || card.toughness)
   return typeLines(card).some((typeLine) => hasEligibleLegendaryType(typeLine, hasPowerToughness))
 }
 

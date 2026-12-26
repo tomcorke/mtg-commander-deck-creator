@@ -237,3 +237,31 @@ test('Arena Brawl uses its own legality and one front-face leader', () => {
   )
   assert.ok(cardConstructionError({ ...signet, brawlLegality: undefined }, [], [], 'brawl'))
 })
+
+test('Brawl permits legendary Vehicles and Spacecraft with power and toughness', () => {
+  const legalities = { brawl: 'legal' }
+  for (const [type, pt, allowed] of [
+    ['Vehicle', {}, true],
+    ['Spacecraft', {}, false],
+    ['Spacecraft', { power: '3', toughness: '4' }, true],
+  ] as const) {
+    const leader = card('Ship', { type_line: 'Legendary Artifact ' + type, legalities, ...pt })
+    assert.equal(!commanderConstructionError([leader], 'brawl'), allowed)
+  }
+})
+test('colourless Brawl allows one basic land type alongside Wastes', () => {
+  const basic = (name: string, identity: string[]) =>
+    card(name, {
+      type_line: 'Basic Land ' + name,
+      legalities: { brawl: 'legal' },
+      color_identity: identity,
+    })
+  const forest = basic('Forest', ['G'])
+  const deck = [basic('Wastes', []), forest]
+  assert.equal(cardConstructionError(forest, deck, [], 'brawl'), '')
+  assert.match(
+    cardConstructionError(basic('Island', ['U']), deck, [], 'brawl'),
+    /one basic land type/,
+  )
+  assert.ok(cardConstructionError(forest, [], ['R'], 'brawl'))
+})

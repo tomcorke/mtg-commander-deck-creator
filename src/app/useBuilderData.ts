@@ -1,3 +1,4 @@
+import { brawlBasicType } from '../domain/commander-construction.ts'
 import { targetError, completesPair } from '../domain/brackets.ts'
 import { dismissedThemeCounts } from '../domain/recommendation-themes.ts'
 import { chooseLandsOpen } from './routes.ts'
@@ -217,6 +218,10 @@ export function buildLandPlan(deps: BuilderDataDeps) {
   })
 }
 
+function colourlessBrawlBasics(deck: DeckCard[]) {
+  const chosen = deck.map(brawlBasicType).find(Boolean)
+  return ['Wastes', ...(chosen ? [chosen] : Object.values(basicLandNames))]
+}
 function buildDeckData(deps: BuilderDataDeps) {
   const { deck, commander, commanderDetails, deckTargets } = deps
   const analysis = analyseDeck(deck)
@@ -279,7 +284,9 @@ function buildDeckData(deps: BuilderDataDeps) {
     ? commanderDetails.colours.map(
         (colour: string) => basicLandNames[colour as keyof typeof basicLandNames],
       )
-    : ['Wastes']
+    : deps.deckFormat === 'brawl'
+      ? colourlessBrawlBasics(deck)
+      : ['Wastes']
   const displayedTypeCounts = [
     ['Land', analysis.counts.lands],
     ...cardTypes.map((type) => [type, analysis.typeCounts[type]] as const),

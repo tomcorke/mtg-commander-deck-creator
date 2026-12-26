@@ -886,16 +886,14 @@ function applyAddBasics(
     if (!Number.isInteger(count) || count < 0 || count > 100)
       return invalid(state, 'Invalid basic-land count.')
     if (!/\bBasic\b/.test(card.typeLine)) return invalid(state, 'Choose a basic land.')
-    const error = cardConstructionError(card, state.deck, identity, state.deckFormat)
+    const error = count && cardConstructionError(card, deck, identity, state.deckFormat)
     if (error) return invalid(state, error)
+    deck.push(...Array.from({ length: count }, () => ({ ...card })))
   }
-  const additions = action.cards.flatMap(({ card, count }) =>
-    Array.from({ length: count }, () => ({ ...card })),
-  )
   const added = new Set((action.nonbasics ?? []).map(({ name }) => name))
   return done({
     ...state,
-    deck: [...deck, ...additions].slice(0, 100),
+    deck: deck.slice(0, 100),
     queue: added.size ? state.queue.filter(({ name }) => !added.has(name)) : state.queue,
     deferredCards: added.size
       ? state.deferredCards.filter(({ card }) => !added.has(card.name))

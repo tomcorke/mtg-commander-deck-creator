@@ -8,6 +8,7 @@ import { analyzeDeckDoctor } from '../deck-doctor.ts'
 import { suggestDeckDoctorChanges } from '../deck-doctor-suggestions.ts'
 import { fetchScryfallCard, fetchScryfallPrintings } from '../adapters/scryfall.ts'
 import {
+  resolveImportedCards,
   addBasicLands,
   addManualCard,
   addSearchCards,
@@ -323,4 +324,21 @@ test('copyDeck reports failure when navigator.clipboard is undefined', async () 
     else delete (globalThis as { navigator?: unknown }).navigator
   }
   assert.deepEqual(copied, ['failed'])
+})
+
+test('oversized Brawl imports fail before resolving cards or replacing the workspace', async () => {
+  await assert.rejects(
+    resolveImportedCards(
+      {
+        deckFormat: 'brawl',
+        cards: [
+          { board: 'commander', name: 'Leader', quantity: 1 },
+          { board: 'mainboard', name: 'Forest', quantity: 100 },
+        ],
+      },
+      new AbortController().signal,
+      false,
+    ),
+    /cannot exceed 100/,
+  )
 })

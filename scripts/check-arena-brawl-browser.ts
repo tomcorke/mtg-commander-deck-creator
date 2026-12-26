@@ -35,7 +35,7 @@ await withBrowser('ARENA_BRAWL', 5298, async (browser, base) => {
   const choose = button(page, 'Choose ' + walker.name)
   await choose.waitFor()
   assert.equal(await button(page, 'Choose Banned Legend').count(), 0)
-  assert.ok(provider.queries.some((q) => q.includes('legal:brawl') && q.includes('t:planeswalker')))
+  assert.ok(provider.queries.some((q) => q.includes('legal:brawl') && q.includes('is:brawler')))
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 })
     for (const darkMode of [false, true]) {

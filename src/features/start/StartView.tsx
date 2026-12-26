@@ -862,7 +862,7 @@ export function StartView(props: StartViewProps) {
         </h1>
         <p className="lead">
           {props.newDeckFormat === 'brawl'
-            ? 'Choose one legendary creature or planeswalker and 99 cards in its colour identity. No sideboard.'
+            ? 'Choose one Brawl commander and 99 cards in its colour identity. No sideboard.'
             : 'Combine a theme and colour identity, or search for a commander.'}
           {resume && ' Choosing a new commander keeps this deck in Autosaved drafts.'}
         </p>

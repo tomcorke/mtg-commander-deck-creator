@@ -892,7 +892,7 @@ export function BuilderView({ model }: { model: BuilderViewModel }) {
                     : 'Main deck needs validation'}
               </p>
               {model.deckFormat === 'brawl' ? (
-                <h2>Arena Brawl ? 100 cards</h2>
+                <h2>Arena Brawl · 100 cards</h2>
               ) : (
                 <>
                   <h2>{toSideboard ? 'Build your sideboard' : 'Adding to the main deck'}</h2>
@@ -934,7 +934,7 @@ export function BuilderView({ model }: { model: BuilderViewModel }) {
                 type="button"
                 onClick={() =>
                   void (model.awaitingPlayStyle
-                    ? model.chooseCommander(commander)
+                    ? model.chooseCommander(commander, model.deckFormat)
                     : start(commander, true))
                 }
               >
