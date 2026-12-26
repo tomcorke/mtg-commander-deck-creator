@@ -118,12 +118,28 @@ export function useCompletionReviewEffect(deps: AppEffectsDeps) {
     const importedDeck = skipCompletionReviewDecks.current.has(deck)
     if (
       showBuilder &&
-      deckDataStatus(deck, commander, [], [], []).deckComplete &&
+      deckDataStatus(
+        deck,
+        commander,
+        [],
+        deps.builderState.sideboard,
+        [],
+        deps.builderState.deckFormat,
+      ).deckComplete &&
       shouldAutoOpenDeckReview(previousCount.current, deck.length, importedDeck)
     )
       openModal('review')
     previousCount.current = deck.length
-  }, [deck, commander, deck.length, openModal, showBuilder, skipCompletionReviewDecks])
+  }, [
+    deck,
+    commander,
+    deck.length,
+    openModal,
+    showBuilder,
+    skipCompletionReviewDecks,
+    deps.builderState.sideboard,
+    deps.builderState.deckFormat,
+  ])
 }
 
 export function usePersistenceEffect(deps: AppEffectsDeps) {
@@ -284,6 +300,7 @@ export function useCollectionCountEffect(deps: AppEffectsDeps) {
     if (activeModal !== 'recommendation-settings' || !collectionSets.length || !colours) return
     const controller = new AbortController()
     const filters = {
+      deckFormat: deps.builderState?.deckFormat,
       excludeGameChangers,
       excludeTutors,
       excludeExtraTurns,
@@ -300,6 +317,7 @@ export function useCollectionCountEffect(deps: AppEffectsDeps) {
     activeModal,
     collectionSets,
     collectionMode,
+    deps.builderState?.deckFormat,
     identity,
     excludeGameChangers,
     excludeTutors,

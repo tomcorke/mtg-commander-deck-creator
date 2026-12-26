@@ -1,3 +1,4 @@
+import { type DeckFormat } from '../../domain/deck-format.ts'
 import { commanderTriggerLink } from '../../domain/commander-trigger-links.ts'
 import { matchesCardFilter } from './deck-review-filter.ts'
 import type { OpposingAnswerTargets, OpposingStrategy } from '../../domain/recommendation-types.ts'
@@ -67,6 +68,7 @@ type Props = {
   deck: DeckCard[]
   sideboard: DeckCard[]
   commanderCount: number
+  deckFormat?: DeckFormat
   commanderColours: string[]
   theme: string
   dismissedSubThemes: string[]
@@ -133,8 +135,13 @@ const doctorGroupStep = 12
 const emptyDoctorCandidates: Card[] = []
 const typeFilters = ['Land', ...cardTypes] as const
 
-function hasCardError(card: Card, deck: DeckCard[], commanderColours: string[]) {
-  return Boolean(cardConstructionError(card, deck, commanderColours))
+function hasCardError(
+  card: Card,
+  deck: DeckCard[],
+  commanderColours: string[],
+  deckFormat?: DeckFormat,
+) {
+  return Boolean(cardConstructionError(card, deck, commanderColours, deckFormat))
 }
 
 type SuggestionRowProps = {
@@ -315,6 +322,7 @@ export function DeckDoctorView({
   sideboard,
   commanderCount,
   commanderColours,
+  deckFormat,
   theme,
   dismissedSubThemes,
   activeSubThemes,
@@ -437,7 +445,7 @@ export function DeckDoctorView({
     [candidatePool, findings, step, suggestFindingChanges],
   )
   const availableCandidates = candidatePool.filter(
-    (card) => !hasCardError(card, deck, commanderColours),
+    (card) => !hasCardError(card, deck, commanderColours, deckFormat),
   )
   const ratedCandidates = scoreReplacements(
     availableCandidates.filter((card) => matchesCardFilter(card, candidateFilter)),
@@ -1501,7 +1509,7 @@ export function DeckDoctorView({
                 </p>
               </div>
             )}
-            {selectedCuts.length > 0 && (
+            {deckFormat !== 'brawl' && selectedCuts.length > 0 && (
               <label className="doctor-checkbox">
                 <input
                   type="checkbox"

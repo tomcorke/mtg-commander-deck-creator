@@ -1,3 +1,4 @@
+import { type DeckFormat } from './domain/deck-format.ts'
 import { commanderTriggerLink } from './domain/commander-trigger-links.ts'
 import { hasTag } from './domain/creature-types.ts'
 import {
@@ -27,6 +28,7 @@ type RatedCard<T> = { card: T; fit: number }
 type SuggestionInput = {
   deck: DeckCard[]
   commanderCount: number
+  deckFormat?: DeckFormat
   commanderColours: string[]
   deckTargets: DeckTargets
   theme: string
@@ -196,7 +198,7 @@ function suggestionsForFinding(
     // Validate against the full deck, conservatively avoiding same-card printing swaps.
     if (
       !addressesFinding(addCard, context) ||
-      cardConstructionError(addCard, input.deck, input.commanderColours)
+      cardConstructionError(addCard, input.deck, input.commanderColours, input.deckFormat)
     )
       continue
     if (deckReviewMode(input.deck.length) === 'build') {

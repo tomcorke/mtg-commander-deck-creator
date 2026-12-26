@@ -1,3 +1,4 @@
+import { type DeckFormat } from '../../domain/deck-format.ts'
 import { useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 
 import { cardConstructionError } from '../../domain/commander-construction.ts'
@@ -14,6 +15,7 @@ import { useDialogFocus } from '../../shared/hooks.ts'
 import { SmallCardImage } from '../../shared/SmallCardImage.tsx'
 
 type Props = {
+  deckFormat?: DeckFormat
   cards: ScryfallCard[]
   error: string
   state: 'idle' | 'loading' | 'error'
@@ -38,6 +40,7 @@ const pageStep = 24
 
 // eslint-disable-next-line max-lines-per-function -- Preserve the established collection-browser markup while extracting it as one focused dialog.
 export function CollectionBrowserDialog({
+  deckFormat,
   cards,
   error,
   state,
@@ -134,6 +137,7 @@ export function CollectionBrowserDialog({
                 display,
                 toSideboard ? sideboard : deck,
                 commanderDetails?.colours ?? [],
+                deckFormat,
               )
               return (
                 <CardTile

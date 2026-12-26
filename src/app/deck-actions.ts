@@ -141,7 +141,7 @@ export async function promoteToCommander(
   )
   if (!promotion.canPromote) return
   const commanderName = commanderKey(names)
-  const error = commanderConstructionError(candidates)
+  const error = commanderConstructionError(candidates, deps.deckFormat)
   if (error) {
     setBatchAnnouncement(error)
     return
@@ -293,6 +293,7 @@ export function deckList(deps: AppActionContext, format: ExportFormat) {
   const section = (cards: DeckCard[], board: string) => {
     return printingGroups(cards)
       .map(({ card, quantity }) => {
+        if (deps.deckFormat === 'brawl' && format === 'plain') return `${quantity} ${card.name}`
         const finish = card.finish === 'foil' ? ' *F*' : card.finish === 'etched' ? ' *E*' : ''
         return format === 'plain'
           ? `${quantity} ${card.name}${finish}`
@@ -310,6 +311,8 @@ export function deckList(deps: AppActionContext, format: ExportFormat) {
   const commanders = section(unowned(deck.slice(0, commanderCount)), 'Commander')
   const mainboard = section(unowned(deck.slice(commanderCount)), 'Mainboard')
   const side = needed ? '' : section(sideboard, 'Sideboard')
+  if (deps.deckFormat === 'brawl' && format === 'plain' && !needed)
+    return `Commander\n${commanders}\n\nDeck\n${mainboard}`
   if (needed && format === 'moxfield') return [commanders, mainboard].filter(Boolean).join('\n')
   if (format === 'csv')
     return ['Quantity,Name,Set,Collector Number,Foil,Board', commanders, mainboard, side]
@@ -523,7 +526,9 @@ export function addSearchCards(deps: AppActionContext, cards: ScryfallCard[]) {
   const mainCount = result.state.deck.length - previousMainCount
   const sideboardCount = result.state.sideboard.length - previousSideboardCount
   deps.setBatchAnnouncement(
-    `Added ${mainCount} to deck and ${sideboardCount} to sideboard from search.`,
+    deps.deckFormat === 'brawl'
+      ? `Added ${mainCount} to deck from search.`
+      : `Added ${mainCount} to deck and ${sideboardCount} to sideboard from search.`,
   )
   return ''
 }
@@ -910,6 +915,7 @@ export async function importDeck(
   setImportError('')
   try {
     const imported = parseDeckImportSource(importSource, commanders)
+    imported.deckFormat = deps.showBuilder ? deps.deckFormat : deps.newDeckFormat
     await applyImportedDeck(deps, imported, skipMissing)
     closeImportAndMaybeReview(deps, imported, openReviewAfterImport)
     setImportSource('')
@@ -982,11 +988,18 @@ async function fetchImportedCards(cards: ImportedDeck['cards'], signal: AbortSig
   return fetched
 }
 
+function validateBrawlImport(source: ImportedDeck) {
+  if (source.cards.some((card) => card.board === 'sideboard'))
+    throw new Error('Arena Brawl decks cannot have a sideboard.')
+  if (source.cards.reduce((total, entry) => total + entry.quantity, 0) > 100)
+    throw new Error('Arena Brawl decks cannot exceed 100 cards including the commander.')
+}
 export async function resolveImportedCards(
   source: ImportedDeck,
   signal: AbortSignal,
   skipMissing: boolean,
 ) {
+  if (source.deckFormat === 'brawl') validateBrawlImport(source)
   let imported = source
   const commanderEntries = imported.cards.filter(({ board }: any) => board === 'commander')
   if (!commanderEntries.length) throw new Error('Mark commander with a COMMANDER section.')
@@ -1026,6 +1039,7 @@ export async function resolveImportedCards(
   const commanderCards = expanded.filter(({ entry }: any) => entry.board === 'commander')
   const commanderError = commanderConstructionError(
     commanderCards.map(({ card }) => toDeckCard(card)),
+    source.deckFormat,
   )
   if (commanderError) throw new Error(commanderError)
   const identity = [...new Set(commanderCards.flatMap(({ card }: any) => card.color_identity))]
@@ -1033,7 +1047,7 @@ export async function resolveImportedCards(
   for (const { card, entry } of expanded) {
     if (entry.board === 'sideboard') continue
     const converted = toDeckCard(card)
-    const error = cardConstructionError(converted, checked, identity)
+    const error = cardConstructionError(converted, checked, identity, source.deckFormat)
     if (error) throw new Error(`${card.name}: ${error}`)
     checked.push(converted)
   }
@@ -1094,7 +1108,10 @@ export async function applyImportedDeck(
   const { expanded, commanderCards } = await resolveImportedCards(imported, signal, skipMissing)
   if (!job.isCurrent()) throw new Error('The workspace changed; import was not applied.')
   const name = commanderKey(commanderCards.map(({ card }: any) => card.name))
-  const prepared = await importedRecommendationState(deps, name)
+  const prepared = await importedRecommendationState(
+    { ...deps, deckFormat: imported.deckFormat ?? 'commander' },
+    name,
+  )
   if (!job.isCurrent()) throw new Error('The workspace changed; import was not applied.')
   const importedMain = expanded
     .filter(({ entry }: any) => entry.board !== 'sideboard')

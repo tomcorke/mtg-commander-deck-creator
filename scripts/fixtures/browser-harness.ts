@@ -72,7 +72,7 @@ function searchRecords(query: string, provider: Provider) {
   return provider.records.filter((record) => {
     const text = record.oracle_text ?? ''
     return (
-      record.legalities?.commander === 'legal' &&
+      record.legalities?.[query.includes('legal:brawl') ? 'brawl' : 'commander'] === 'legal' &&
       record.color_identity.every((colour) => colour === 'G') &&
       (!sets.length || sets.includes(record.set)) &&
       (!query.includes('-is:gamechanger') || !record.game_changer) &&

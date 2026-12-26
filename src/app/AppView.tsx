@@ -125,6 +125,7 @@ function DeckCardModalContent({ state, actions }: AppViewProps) {
         manualCard,
         addsToSideboard(state) ? state.sideboard : state.deck,
         state.commanderDetails?.colours ?? [],
+        state.deckFormat,
       )
     : ''
   return (
@@ -136,10 +137,12 @@ function DeckCardModalContent({ state, actions }: AppViewProps) {
       selectedCardReference={Boolean(state.selectedCardReference || manualCard)}
       deckComplete={addsToSideboard(state)}
       zoneToggle={
-        <AddZoneToggle
-          zone={addsToSideboard(state) ? 'sideboard' : 'deck'}
-          onChange={actions.chooseAddZone}
-        />
+        state.deckFormat !== 'brawl' && (
+          <AddZoneToggle
+            zone={addsToSideboard(state) ? 'sideboard' : 'deck'}
+            onChange={actions.chooseAddZone}
+          />
+        )
       }
       selectedDeckCardIsCommander={state.selectedDeckCardIsCommander}
       commanderPromotion={
@@ -148,6 +151,7 @@ function DeckCardModalContent({ state, actions }: AppViewProps) {
               state.selectedDeckCard,
               state.deck,
               state.commanderDetails?.colours ?? [],
+              state.deckFormat,
             )
           : null
       }
@@ -173,7 +177,7 @@ function DeckCardModalContent({ state, actions }: AppViewProps) {
       pendingCardRemoval={state.pendingCardRemoval}
       selectedDeckCardLocation={state.selectedDeckCardLocation}
       removeSelectedDeckCard={actions.removeSelectedDeckCard}
-      moveSelectedDeckCard={actions.moveSelectedDeckCard}
+      moveSelectedDeckCard={state.deckFormat === 'brawl' ? undefined : actions.moveSelectedDeckCard}
       addSelectedGuidanceCard={actions.addSelectedGuidanceCard}
       closeDeckCard={actions.closeDeckCard}
       toggleCollectionSet={actions.toggleCollectionSet}
@@ -242,6 +246,7 @@ function renderModals(props: AppViewProps) {
   return {
     exportModal: (
       <ExportDeckModal
+        arenaBrawl={props.state.deckFormat === 'brawl'}
         show={props.state.showExport}
         commander={props.state.commander}
         deckName={props.state.deckName}
@@ -274,6 +279,7 @@ function renderModals(props: AppViewProps) {
     ),
     changeCommander: (
       <ChangeCommander
+        deckFormat={props.state.deckFormat}
         commander={props.state.commander}
         deck={props.state.deck}
         commanderColours={props.state.commanderDetails?.colours ?? []}
@@ -299,6 +305,7 @@ function CardSearchScreen({
   return (
     <>
       <CardSearchView
+        deckFormat={state.deckFormat}
         key={state.commander}
         active={state.showCardSearch}
         appHeader={appHeader}
@@ -325,10 +332,12 @@ function CardSearchScreen({
         deckTargets={state.deckTargets}
         themes={[state.theme, ...state.activeSubThemes]}
         zoneToggle={
-          <AddZoneToggle
-            zone={addsToSideboard(state) ? 'sideboard' : 'deck'}
-            onChange={actions.chooseAddZone}
-          />
+          state.deckFormat !== 'brawl' && (
+            <AddZoneToggle
+              zone={addsToSideboard(state) ? 'sideboard' : 'deck'}
+              onChange={actions.chooseAddZone}
+            />
+          )
         }
         closePage={() => {
           state.setBuilderModeReturn(null)
@@ -511,6 +520,7 @@ function DeckReviewScreen({
   return (
     <>
       <DeckDoctorView
+        deckFormat={state.deckFormat}
         appHeader={appHeader}
         step={step}
         active={state.showDeckDoctor}
@@ -628,7 +638,8 @@ function CurrentCardDataNotice({ state, actions, builderData }: AppViewProps) {
               ({ card }: { card: DeckCard }) =>
                 card.dataStatus === 'unavailable' ||
                 card.gameChanger === undefined ||
-                card.commanderLegality === undefined ||
+                (state.deckFormat === 'brawl' ? card.brawlLegality : card.commanderLegality) ===
+                  undefined ||
                 card.colorIdentity === undefined ||
                 !card.manaValueKnown,
             ) && (

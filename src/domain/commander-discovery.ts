@@ -1,3 +1,4 @@
+import { commanderScope, type DeckFormat } from './deck-format.ts'
 import {
   fetchScryfallCardsByIdentifiers,
   searchScryfallCached,
@@ -14,6 +15,7 @@ import { isOwned, type OwnedQuantities } from './owned-cards.ts'
 import { identityTerm, matchesIdentity, type ColourMatch } from './colour-identity.ts'
 
 export type DiscoveryFilters = {
+  deckFormat?: DeckFormat
   theme: string
   colours: string[]
   /** How `colours` match a commander's identity; absent means exactly. */
@@ -191,7 +193,8 @@ export function filterCommanders(cards: ScryfallCard[], filters: DiscoveryFilter
   const seen = new Set<string>()
   return cards.filter((card) => {
     const key = card.oracle_id ?? card.name
-    if (seen.has(key) || commanderConstructionError([toDeckCard(card)])) return false
+    if (seen.has(key) || commanderConstructionError([toDeckCard(card)], filters.deckFormat))
+      return false
     // An unknown identity fails closed whenever colours are chosen.
     if (
       filters.colours.length &&
@@ -263,7 +266,7 @@ export async function discoverCommanders(
   },
 ): Promise<CommanderDiscovery> {
   if (!filters.owned) return searchCommanders(filters, signal, providers)
-  if (!filters.theme && !filters.sets?.length) {
+  if (filters.deckFormat !== 'brawl' && !filters.theme && !filters.sets?.length) {
     const cards = await ownedLocalCards(filters.owned, providers.local)
     signal?.throwIfAborted()
     if (cards) {
@@ -323,8 +326,8 @@ async function searchCommanders(
   const scope = curatedNames.map((name) => `!${JSON.stringify(name)}`).join(' or ') || term
   const order = scryfallOrders[filters.sort ?? 'popularity']
   const wider = curatedNames.length ? broaderTerm(filters.theme) : undefined
-  const query = searchQuery(criteria, scope)
-  const widerQuery = wider && searchQuery(criteria, wider)
+  const query = searchQuery(criteria, scope, filters.deckFormat)
+  const widerQuery = wider && searchQuery(criteria, wider, filters.deckFormat)
   const [found, widerFound] = await Promise.all([
     curated
       ? providers
@@ -373,8 +376,8 @@ async function searchCommanders(
   }
 }
 
-const searchQuery = (criteria: string, scope: string | undefined) =>
-  `is:commander legal:commander date<=today ${criteria} ${scope ? `(${scope})` : ''}`
+const searchQuery = (criteria: string, scope: string | undefined, format?: DeckFormat) =>
+  `${commanderScope(format)} date<=today ${criteria} ${scope ? `(${scope})` : ''}`
     .replace(/\s+/g, ' ')
     .trim()
 

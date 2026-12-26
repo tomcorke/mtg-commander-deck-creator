@@ -64,6 +64,7 @@ export async function shareLink(deps: AppActionContext) {
     deps.sideboard,
     deps.deckName,
   )
+  deck.deckFormat = deps.deckFormat
   return shareLinkFor(window.location.href, await encodeSharedDeck(deck))
 }
 

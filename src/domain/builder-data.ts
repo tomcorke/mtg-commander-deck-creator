@@ -123,7 +123,7 @@ export function applyBuilderHydration(
 export function retryBuilderData(state: BuilderState): BuilderState {
   const retry = <T extends DeckCard>(card: T): T =>
     card.dataStatus === 'unavailable' ||
-    card.commanderLegality === undefined ||
+    (state.deckFormat === 'brawl' ? card.brawlLegality : card.commanderLegality) === undefined ||
     card.colorIdentity === undefined ||
     !card.manaValueKnown ||
     card.gameChanger === undefined

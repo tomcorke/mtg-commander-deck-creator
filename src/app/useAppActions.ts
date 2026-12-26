@@ -152,6 +152,7 @@ async function startInWorkspace(
   name: string,
   preserveDeck: boolean,
   progress?: RecommendationProgress,
+  newFormat = state.newDeckFormat,
 ) {
   if (!name.trim()) return false
   if (!preserveDeck) {
@@ -164,7 +165,12 @@ async function startInWorkspace(
     ? undefined
     : { id: crypto.randomUUID(), today: new Date().toISOString().slice(0, 10) }
   return startRecommendations(
-    { ...deps, buildIdentity, today: buildIdentity?.today ?? deps.today },
+    {
+      ...deps,
+      deckFormat: preserveDeck ? state.deckFormat : newFormat,
+      buildIdentity,
+      today: buildIdentity?.today ?? deps.today,
+    },
     name,
     preserveDeck,
     progress,
@@ -333,8 +339,15 @@ function useRemoteActions(state: AppState, routing: RoutingActions) {
     loadBasicsFromSet: (set: string) => searchScryfallCached(`set:${set} t:basic`, fetch),
     recommendationDeps,
     start,
-    prepareCommander: (name: string) =>
-      startInWorkspace(state, { ...recommendationDeps, prepareFirstBatch: true }, name, false),
+    prepareCommander: (name: string, format = state.newDeckFormat) =>
+      startInWorkspace(
+        state,
+        { ...recommendationDeps, prepareFirstBatch: true },
+        name,
+        false,
+        undefined,
+        format,
+      ),
     firstBatch: (settings: ReturnType<typeof playStyleSettings>) =>
       startRecommendations({ ...recommendationDeps, ...settings }, state.commander, true),
   }
@@ -352,11 +365,11 @@ function useStartActions(state: AppState, routing: RoutingActions, remote: Remot
     )
   }
   /** Starts a new deck, replacing any deck or recommendations still loading. */
-  async function chooseCommander(name: string) {
+  async function chooseCommander(name: string, format = state.newDeckFormat) {
     if (!name.trim()) return false
     state.resetFirstUse()
     state.setAwaitingPlayStyle(true)
-    const prepared = await remote.prepareCommander(name)
+    const prepared = await remote.prepareCommander(name, format)
     // A replaced choice also resolves false; it must not clear the newer choice's pending batch.
     if (prepared) state.setFirstBatchPending(true)
     return prepared
@@ -549,6 +562,7 @@ function useBuilderActions(state: AppState, routing: RoutingActions, remote: Rem
         state.commanderDetails?.colours ?? [],
         state.collectionSets,
         {
+          deckFormat: state.deckFormat,
           excludeGameChangers: state.excludeGameChangers,
           excludeTutors: state.excludeTutors,
           excludeExtraTurns: state.excludeExtraTurns,

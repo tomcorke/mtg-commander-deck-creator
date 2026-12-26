@@ -1,3 +1,4 @@
+import { type DeckFormat } from '../../domain/deck-format.ts'
 import {
   useEffect,
   useState,
@@ -295,6 +296,9 @@ function ThemeFilter({
 }
 
 type StartViewProps = {
+  newDeckFormat: DeckFormat
+  setNewDeckFormat: (format: DeckFormat) => void
+  deckFormat?: DeckFormat
   extraCreatureTypes: string[]
   setExtraCreatureTypes: Dispatch<SetStateAction<string[]>>
   navigateView: (view: AppView, modal?: AppModal | null, replace?: boolean) => void
@@ -643,6 +647,7 @@ export function StartView(props: StartViewProps) {
   const discovery = useCommanderDiscovery(
     {
       ...props,
+      deckFormat: props.newDeckFormat,
       creatureTypes: props.extraCreatureTypes,
       sets: props.commanderSets,
       sort,
@@ -719,7 +724,7 @@ export function StartView(props: StartViewProps) {
           type="button"
           aria-label={`Choose ${card.name}`}
           onClick={() =>
-            canAddPartner(toDeckCard(card))
+            props.newDeckFormat !== 'brawl' && canAddPartner(toDeckCard(card))
               ? setPartnerFor(card)
               : void props.chooseCommander(commanderKey([card.name]))
           }
@@ -739,7 +744,20 @@ export function StartView(props: StartViewProps) {
           Commander Deck Creator <small>v{__APP_VERSION__}</small>
         </span>
         <div className="header-actions">
-          <DisplaySettingsMenu />
+          <DisplaySettingsMenu>
+            <label>
+              Deck format{' '}
+              <select
+                value={props.newDeckFormat}
+                onChange={(event) =>
+                  props.setNewDeckFormat(event.target.value === 'brawl' ? 'brawl' : 'commander')
+                }
+              >
+                <option value="commander">Commander</option>
+                <option value="brawl">Arena Brawl</option>
+              </select>
+            </label>
+          </DisplaySettingsMenu>
           <button className="export" type="button" onClick={() => props.openModal('import')}>
             Import deck
           </button>
@@ -758,6 +776,7 @@ export function StartView(props: StartViewProps) {
       {props.ownedCardsModal}
       {randomCommanderOpen && (
         <RandomCommanderDialog
+          deckFormat={props.newDeckFormat}
           onClose={() => setRandomCommanderOpen(false)}
           chooseCommander={props.chooseCommander}
           openCard={props.openCardReference}
@@ -800,7 +819,9 @@ export function StartView(props: StartViewProps) {
                 commander={props.commander}
                 colours={props.commanderDetails?.colours ?? null}
                 headingLevel="h2"
-                eyebrow="Deck in progress"
+                eyebrow={
+                  props.deckFormat === 'brawl' ? 'Arena Brawl in progress' : 'Deck in progress'
+                }
                 onOpenCommander={() => props.openCardReference(props.deck[0])}
               />
               <p className="continue-meta">
@@ -827,7 +848,7 @@ export function StartView(props: StartViewProps) {
             </div>
           </section>
         )}
-        {!primerDismissed && (
+        {props.newDeckFormat !== 'brawl' && !primerDismissed && (
           <NewToCommanderCard
             open={() => setPrimerOpen(true)}
             dismiss={() => {
@@ -836,12 +857,16 @@ export function StartView(props: StartViewProps) {
             }}
           />
         )}
-        <p className="eyebrow">Build from scratch</p>
+        <p className="eyebrow">
+          {props.newDeckFormat === 'brawl' ? 'Arena Brawl' : 'Build from scratch'}
+        </p>
         <h1 id="start-title" tabIndex={-1}>
           What do you want to play?
         </h1>
         <p className="lead">
-          Combine a theme and colour identity, or search for a commander.
+          {props.newDeckFormat === 'brawl'
+            ? 'Choose one Brawl commander and 99 cards in its colour identity. No sideboard.'
+            : 'Combine a theme and colour identity, or search for a commander.'}
           {resume && ' Choosing a new commander keeps this deck in Autosaved drafts.'}
         </p>
         <section

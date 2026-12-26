@@ -145,10 +145,21 @@ function useOpposingStrategies(
 }
 
 // A reload on the play-style step returns to it (#490).
-function usePlayStylePending(deckState: PersistedDeckState | null, pending: boolean) {
+function useDeckSetup(
+  deckState: PersistedDeckState | null,
+  pending: boolean,
+  deckFormat: PersistedDeckState['deckFormat'],
+) {
   return useMemo(
-    () => (deckState && pending ? { ...deckState, playStylePending: true } : deckState),
-    [deckState, pending],
+    () =>
+      deckState
+        ? {
+            ...deckState,
+            ...(deckFormat === 'brawl' ? { deckFormat } : {}),
+            ...(pending ? { playStylePending: true } : {}),
+          }
+        : deckState,
+    [deckState, pending, deckFormat],
   )
 }
 
@@ -179,7 +190,7 @@ export function useControllerState(
       builder.excludeGameChangers ||
       (builder.limitGameChangers && gameChangersAtLimit(builder.deck)),
   }
-  const currentDeckState = usePlayStylePending(
+  const currentDeckState = useDeckSetup(
     useOpposingStrategies(
       useThemeTarget(
         useIgnoredDetails(useCurrentDeckState(state), state.ignoredDetails),
@@ -189,6 +200,7 @@ export function useControllerState(
       state.opposingAnswerTargets,
     ),
     state.awaitingPlayStyle,
+    state.deckFormat,
   )
   const activeSavedDeck = state.savedDecks.find(({ id }: any) => id === state.activeSavedDeckId)
   const savedDeckChanged = Boolean(

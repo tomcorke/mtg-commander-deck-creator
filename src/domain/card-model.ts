@@ -52,7 +52,7 @@ export type ScryfallCard = {
   produced_mana?: string[]
   colors?: string[]
   color_identity: string[]
-  legalities?: { commander?: string }
+  legalities?: { commander?: string; brawl?: string }
   set: string
   set_name?: string
   set_type?: string
@@ -103,7 +103,9 @@ const scryfallCardSchema = z.object({
   toughness: z.string().optional(),
   produced_mana: z.array(z.string()).optional(),
   card_faces: z.array(faceSchema).optional(),
-  legalities: z.object({ commander: z.string().optional() }).optional(),
+  legalities: z
+    .object({ commander: z.string().optional(), brawl: z.string().optional() })
+    .optional(),
   game_changer: z.boolean().nullable().optional(),
   released_at: z.iso.date().optional(),
   edhrec_rank: z.number().optional(),
@@ -240,6 +242,7 @@ export const toDeckCardFromRecommendation = (card: Card): DeckCard => ({
   colorIdentity: card.colorIdentity,
   oracleId: card.oracleId,
   commanderLegality: card.commanderLegality,
+  brawlLegality: card.brawlLegality,
   manaValueKnown: card.manaValueKnown,
   gameChanger: card.gameChanger,
   dataStatus: card.dataStatus,
@@ -277,6 +280,7 @@ export const toDeckCard = (card: ScryfallCard): DeckCard => {
     colorIdentity: card.color_identity,
     oracleId: card.oracle_id,
     commanderLegality: card.legalities?.commander,
+    brawlLegality: card.legalities?.brawl,
     manaValueKnown: Number.isFinite(card.cmc),
     gameChanger: card.game_changer ?? undefined,
     manaCost: card.mana_cost ?? card.card_faces?.[0]?.mana_cost ?? '',

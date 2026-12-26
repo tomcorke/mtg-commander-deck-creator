@@ -25,7 +25,7 @@ type DeckCardModalProps = {
   pendingCardRemoval: { board: 'deck' | 'sideboard'; index: number } | null
   selectedDeckCardLocation: { board: 'deck' | 'sideboard'; index: number } | null
   removeSelectedDeckCard: () => void
-  moveSelectedDeckCard: () => void
+  moveSelectedDeckCard?: () => void
   addSelectedGuidanceCard: () => void
   closeDeckCard: () => void
   toggleCollectionSet: (set: string) => void
@@ -187,7 +187,7 @@ function DeckCardZoneActions({
 }: {
   location: CardLocation
   pendingRemoval: CardLocation
-  onMove: () => void
+  onMove?: () => void
   onRemove: () => void
 }) {
   const inSideboard = location?.board === 'sideboard'
@@ -195,9 +195,11 @@ function DeckCardZoneActions({
     pendingRemoval?.board === location?.board && pendingRemoval?.index === location?.index
   return (
     <div className="export-actions deck-card-modal-actions">
-      <button className="export" type="button" onClick={onMove}>
-        {inSideboard ? 'Move to main deck' : 'Move to sideboard'}
-      </button>
+      {onMove && (
+        <button className="export" type="button" onClick={onMove}>
+          {inSideboard ? 'Move to main deck' : 'Move to sideboard'}
+        </button>
+      )}
       <button
         type="button"
         className={`danger deck-card-modal-remove ${confirming ? 'confirm' : ''}`}

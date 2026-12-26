@@ -4,6 +4,7 @@ import type { BuilderState } from './builder-state.ts'
 
 type PoolSettings = Pick<
   BuilderState,
+  | 'deckFormat'
   | 'commander'
   | 'powerTarget'
   | 'maxPrice'
@@ -35,6 +36,7 @@ export function builderPoolKey(settings: Partial<PoolSettings>) {
       target.fast > 0 &&
       deck.filter(permanentFastMana).length >= target.fast,
     target?.turns && deck.some(extraTurn),
+    ...(settings.deckFormat === 'brawl' ? ['brawl'] : []),
     settings.commander,
     settings.powerTarget,
     settings.maxPrice ?? null,

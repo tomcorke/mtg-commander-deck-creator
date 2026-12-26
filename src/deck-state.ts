@@ -34,6 +34,7 @@ const cardBase = {
   colorIdentity: z.array(z.string()).optional(),
   oracleId: z.string().optional(),
   commanderLegality: z.string().optional(),
+  brawlLegality: z.string().optional(),
   manaValueKnown: z.boolean().optional(),
   gameChanger: z.boolean().optional(),
   dataStatus: z.enum(['pending', 'unavailable']).optional(),
@@ -91,6 +92,7 @@ const deckCardSchema = z.object(cardBase)
 const decisionSchema = z.enum(['add', 'later', 'ignore'])
 
 export const persistedDeckStateSchema = z.object({
+  deckFormat: z.enum(['commander', 'brawl']).optional(),
   savedDeckId: z.string().default(''),
   commander: z.string().min(1),
   firstBatchPending: z.boolean().optional(),

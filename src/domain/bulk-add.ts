@@ -1,3 +1,4 @@
+import { type DeckFormat } from './deck-format.ts'
 import { hasTag } from './creature-types.ts'
 import {
   allowedByOwnership,
@@ -46,6 +47,7 @@ export type BulkAddRecord = {
 
 /** Builder fields a starting deck reads. */
 export type StartingDeckInput = {
+  deckFormat?: DeckFormat
   comboLinks?: ComboLink[]
   deck: DeckCard[]
   sideboard: DeckCard[]
@@ -84,6 +86,7 @@ const nonlandRoles = targetKeys.filter((key) => key !== 'lands')
 /** Builder fields the land plan's candidates and deck evidence read. */
 export type LandFillCandidateInput = Pick<
   StartingDeckInput,
+  | 'deckFormat'
   | 'deck'
   | 'sideboard'
   | 'queue'
@@ -141,6 +144,10 @@ export function landFillCandidates(
         input.deck,
         identity,
         excludeGameChangers,
+        undefined,
+        undefined,
+        undefined,
+        input.deckFormat,
       ),
   )
 }
@@ -157,10 +164,11 @@ export function landPlanAllowed(
     limitGameChangers,
     powerTarget,
     comboLinks,
+    deckFormat: format,
   }: Partial<
     Pick<
       StartingDeckInput,
-      'excludeGameChangers' | 'limitGameChangers' | 'powerTarget' | 'comboLinks'
+      'deckFormat' | 'excludeGameChangers' | 'limitGameChangers' | 'powerTarget' | 'comboLinks'
     >
   >,
 ) {
@@ -174,6 +182,9 @@ export function landPlanAllowed(
       identity,
       Boolean(excludeGameChangers || (limitGameChangers && gameChangersAtLimit(planned))),
       powerTarget,
+      undefined,
+      undefined,
+      format,
     )
   }
 }
@@ -242,6 +253,9 @@ export function planStartingDeck(input: StartingDeckInput, basics: DeckCard[]): 
       identity,
       input.excludeGameChangers || (input.limitGameChangers && gameChangersAtLimit(deck)),
       input.powerTarget,
+      undefined,
+      undefined,
+      input.deckFormat,
     )
   const take = (card: Card) => {
     if (speculativeTheme(card)) speculativePicks += 1

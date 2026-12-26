@@ -208,3 +208,10 @@ test('download names come from the deck name and format', () => {
   assert.equal(deckListFile('../../', 'plain', false).fileName, 'deck-plain.txt')
   assert.equal(deckListFile('a'.repeat(80), 'plain', false).fileName, `${'a'.repeat(60)}-plain.txt`)
 })
+
+test('share links carry Arena Brawl and preserve legacy Commander links', async () => {
+  const deck = sharedDeckFromCards(1, [card('Leader')], [])
+  assert.equal((await decodeSharedDeck(await encodeSharedDeck(deck))).deckFormat, undefined)
+  deck.deckFormat = 'brawl'
+  assert.deepEqual(await decodeSharedDeck(await encodeSharedDeck(deck)), deck)
+})

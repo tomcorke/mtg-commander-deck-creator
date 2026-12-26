@@ -1,3 +1,4 @@
+import { type DeckFormat } from './domain/deck-format.ts'
 import { commanderTriggerLink } from './domain/commander-trigger-links.ts'
 import { hasTag } from './domain/creature-types.ts'
 import {
@@ -302,6 +303,7 @@ export function applyDeckDoctorSwap({
   sideboard,
   commanderCount,
   commanderColours,
+  deckFormat,
   swap,
   moveCutToSideboard,
 }: {
@@ -309,6 +311,7 @@ export function applyDeckDoctorSwap({
   deck: DeckCard[]
   sideboard: DeckCard[]
   commanderCount: number
+  deckFormat?: DeckFormat
   commanderColours: string[]
   swap: DeckDoctorSwap
   moveCutToSideboard: boolean
@@ -323,6 +326,7 @@ export function applyDeckDoctorSwap({
     addCard,
     deck.filter((_, index) => index !== swap.cutIndex),
     commanderColours,
+    deckFormat,
   )
   if (error) throw new Error(error)
 
@@ -348,6 +352,7 @@ export function applyDeckDoctorSwapPlan({
   sideboard,
   commanderCount,
   commanderColours,
+  deckFormat,
   cuts,
   additions,
   moveCutToSideboard,
@@ -356,6 +361,7 @@ export function applyDeckDoctorSwapPlan({
   deck: DeckCard[]
   sideboard: DeckCard[]
   commanderCount: number
+  deckFormat?: DeckFormat
   commanderColours: string[]
   cuts: { cutIndex: number; cutCard: DeckCard }[]
   additions: Card[]
@@ -375,6 +381,7 @@ export function applyDeckDoctorSwapPlan({
       sideboard: nextSideboard,
       commanderCount,
       commanderColours,
+      deckFormat,
       swap: { ...cut, addCard: additions[index], reason: '' },
       moveCutToSideboard,
     })
@@ -402,7 +409,7 @@ export function applyDeckDoctorSwapPlan({
   }
 
   for (const addCard of additions.slice(pairCount)) {
-    const error = cardConstructionError(addCard, nextDeck, commanderColours)
+    const error = cardConstructionError(addCard, nextDeck, commanderColours, deckFormat)
     if (error) throw new Error(error)
     const addedCard = toDeckCardFromRecommendation(addCard)
     records.push({
@@ -421,11 +428,13 @@ export function undoDeckDoctorSwap({
   sideboard,
   commanderCount,
   commanderColours,
+  deckFormat,
   record,
 }: {
   deck: DeckCard[]
   sideboard: DeckCard[]
   commanderCount: number
+  deckFormat?: DeckFormat
   commanderColours: string[]
   record: DeckDoctorSwapRecord
 }): { deck: DeckCard[]; sideboard: DeckCard[] } {
@@ -444,7 +453,7 @@ export function undoDeckDoctorSwap({
   const remaining = deck.filter((_, index) => index !== addedIndex)
   if (!cutCard) return { deck: remaining, sideboard }
 
-  const error = cardConstructionError(cutCard, remaining, commanderColours)
+  const error = cardConstructionError(cutCard, remaining, commanderColours, deckFormat)
   if (error) throw new Error(error)
 
   let nextSideboard = sideboard

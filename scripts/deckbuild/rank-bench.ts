@@ -13,6 +13,7 @@ export const cardSchema = z.strictObject({
   typeLine: z.string(),
   colorIdentity: strings.optional(),
   oracleId: name.optional(),
+  brawlLegality: z.string().optional(),
   commanderLegality: z.string().optional(),
   manaValueKnown: z.boolean().optional(),
   gameChanger: z.boolean().optional(),

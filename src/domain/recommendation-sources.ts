@@ -72,6 +72,7 @@ export function toRecommendationCard(card: ScryfallCard, reason: string): Recomm
     colorIdentity: card.color_identity,
     oracleId: card.oracle_id,
     commanderLegality: card.legalities?.commander,
+    brawlLegality: card.legalities?.brawl,
     manaValueKnown: Number.isFinite(card.cmc),
     gameChanger: card.game_changer ?? undefined,
     manaCost: card.mana_cost ?? card.card_faces?.[0]?.mana_cost ?? '',
@@ -122,7 +123,7 @@ export function excludedByOptions(
 ) {
   const text = cardText(card)
   return (
-    card.legalities?.commander !== 'legal' ||
+    card.legalities?.[options.deckFormat ?? 'commander'] !== 'legal' ||
     (options.excludeGameChangers &&
       gameChanger({ name: card.name, gameChanger: card.game_changer ?? undefined }) !== false) ||
     (options.excludeTutors && searchesForNonland(text)) ||

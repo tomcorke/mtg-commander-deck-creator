@@ -1,3 +1,4 @@
+import { type DeckFormat } from './domain/deck-format.ts'
 import type { ScryfallIdentifier } from './adapters/scryfall.ts'
 
 export { fetchScryfallCollection } from './adapters/scryfall.ts'
@@ -11,7 +12,11 @@ export type ImportedCard = {
   finish?: 'foil' | 'etched'
   board: ImportBoard
 }
-export type ImportedDeck = { name?: string; cards: ImportedCard[] }
+export type ImportedDeck = {
+  deckFormat?: DeckFormat
+  name?: string
+  cards: ImportedCard[]
+}
 type MissingIdentifier = ScryfallIdentifier
 
 export function mainDeckCardCount(deck: ImportedDeck) {

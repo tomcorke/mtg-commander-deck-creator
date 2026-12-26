@@ -1,3 +1,4 @@
+import { type DeckFormat } from './deck-format.ts'
 import type { DeckCard, ScryfallCard } from './card-model.ts'
 import { toDeckCard } from './card-model.ts'
 import { defaultFinish, foilTypeFor } from './printing.ts'
@@ -128,6 +129,7 @@ export function buildCardSearchQuery(
   excludeUnreleased: boolean,
   today?: string,
   themes: string[] = [],
+  format?: DeckFormat,
 ) {
   const range = manaValueTerms(filters)
   const manaOptions = cardSearchManaOptions(
@@ -140,7 +142,7 @@ export function buildCardSearchQuery(
       .filter(Boolean)
       .map((phrase) => matchTerm(`${field}:${quoted(phrase)}`, match))
   const query = [
-    'legal:commander',
+    `legal:${format ?? 'commander'}`,
     filters.filterIdentity ? `id<=${commanderColours.join('').toLowerCase() || 'c'}` : '',
     excludeUnreleased ? releasedBy(today) : '',
     filters.text.trim()
@@ -216,8 +218,13 @@ export function startingCardSearch(
   }
 }
 
-export function cardSearchError(card: ScryfallCard, deck: DeckCard[], commanderColours: string[]) {
-  return cardConstructionError(toDeckCard(card), deck, commanderColours)
+export function cardSearchError(
+  card: ScryfallCard,
+  deck: DeckCard[],
+  commanderColours: string[],
+  format?: DeckFormat,
+) {
+  return cardConstructionError(toDeckCard(card), deck, commanderColours, format)
 }
 
 export function addCardSearchCards(
@@ -226,12 +233,15 @@ export function addCardSearchCards(
   sideboard: DeckCard[],
   commanderColours: string[],
   mainLimit = 100,
+  format?: DeckFormat,
 ) {
+  if (format === 'brawl' && deck.length + cards.length > 100)
+    throw new Error('Arena Brawl allows 100 cards and no sideboard.')
   const additions: DeckCard[] = []
   for (const card of cards) {
     const target = deck.length + additions.length < mainLimit ? deck : sideboard
     const pending = additions.slice(target === deck ? 0 : Math.max(0, mainLimit - deck.length))
-    const error = cardSearchError(card, [...target, ...pending], commanderColours)
+    const error = cardSearchError(card, [...target, ...pending], commanderColours, format)
     if (error) throw new Error(`${card.name}: ${error}`)
     additions.push({
       ...toDeckCard(card),

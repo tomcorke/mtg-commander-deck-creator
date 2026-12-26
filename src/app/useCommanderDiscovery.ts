@@ -19,6 +19,10 @@ export const commanderPageSize = 12
 
 type Section = 'main' | 'broader'
 
+function cancelDiscovery(timer: ReturnType<typeof setTimeout>, controller: AbortController) {
+  clearTimeout(timer)
+  controller.abort()
+}
 const emptyDiscovery: CommanderDiscovery = { commanders: [], more: false }
 
 /**
@@ -60,6 +64,7 @@ export function useCommanderDiscovery(
         void discoverCommanders(
           {
             theme: filters.theme,
+            deckFormat: filters.deckFormat,
             colours: [...identity],
             colourMatch,
             search,
@@ -85,13 +90,11 @@ export function useCommanderDiscovery(
       },
       search || rulesText ? 250 : 0,
     )
-    return () => {
-      clearTimeout(timer)
-      controller.abort()
-    }
+    return () => cancelDiscovery(timer, controller)
   }, [
     active,
     filters.theme,
+    filters.deckFormat,
     identity,
     colourMatch,
     search,

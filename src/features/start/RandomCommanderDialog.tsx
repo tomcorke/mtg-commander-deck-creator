@@ -1,3 +1,4 @@
+import { type DeckFormat } from '../../domain/deck-format.ts'
 import { useEffect, useRef, useState } from 'react'
 
 import type { CommanderLimit } from '../../app/useOwnedCardsState.ts'
@@ -36,16 +37,25 @@ function filteredScope({ status, cards, more }: FilteredCommanders) {
   return `your ${more ? 'first ' : ''}${count} filtered result${count === 1 ? '' : 's'}`
 }
 
-const drawOwned = async (owned: OwnedQuantities, previous?: string, signal?: AbortSignal) =>
+const drawOwned = async (
+  owned: OwnedQuantities,
+  previous?: string,
+  signal?: AbortSignal,
+  deckFormat?: DeckFormat,
+) =>
   pickRandomCommander(
     discoveredCards(
-      await discoverCommanders({ theme: '', colours: [], search: '', owned }, signal),
+      await discoverCommanders({ theme: '', colours: [], search: '', owned, deckFormat }, signal),
     ),
     previous,
   )
 
 /** One draw at a time: from `pool`, else from `owned` cards, else from every commander via Scryfall. */
-function useRandomCommander(pool: FilteredCommanders | undefined, owned?: OwnedQuantities) {
+function useRandomCommander(
+  pool: FilteredCommanders | undefined,
+  owned?: OwnedQuantities,
+  deckFormat?: DeckFormat,
+) {
   const [card, setCard] = useState<DeckCard | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -60,15 +70,15 @@ function useRandomCommander(pool: FilteredCommanders | undefined, owned?: OwnedQ
     const draw = cards
       ? Promise.resolve(pickRandomCommander(cards, previous.current))
       : owned
-        ? drawOwned(owned, previous.current, controller.signal)
-        : fetchRandomScryfallCommander(previous.current, controller.signal)
+        ? drawOwned(owned, previous.current, controller.signal, deckFormat)
+        : fetchRandomScryfallCommander(previous.current, controller.signal, fetch, deckFormat)
     void draw
       .then((result) => {
         if (controller.signal.aborted) return
         if (!result) return setCard(null)
         previous.current = result.oracle_id
         const converted = toDeckCard(result)
-        if (commanderConstructionError([converted]))
+        if (commanderConstructionError([converted], deckFormat))
           throw new Error('This commander is not supported by the builder. Please re-roll.')
         setCard(converted)
       })
@@ -80,7 +90,7 @@ function useRandomCommander(pool: FilteredCommanders | undefined, owned?: OwnedQ
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [roll, poolStatus, cards, owned])
+  }, [roll, poolStatus, cards, owned, deckFormat])
   /** Clears the shown commander and draws again; a changed `pool` takes effect with it. */
   const reRoll = () => {
     setLoading(true)
@@ -233,17 +243,19 @@ function useSelectCommander(
 function useDraw({
   filtered,
   limit,
+  deckFormat,
   chooseCommander,
   onClose,
 }: {
   filtered?: FilteredCommanders
+  deckFormat?: DeckFormat
   limit: CommanderLimit
   chooseCommander: (name: string) => Promise<boolean>
   onClose: () => void
 }) {
   const [source, setSource] = useState<Source>('all')
   const pool = source === 'filters' ? filtered : undefined
-  const { card, loading, error, reRoll } = useRandomCommander(pool, limit.owned)
+  const { card, loading, error, reRoll } = useRandomCommander(pool, limit.owned, deckFormat)
   const selection = useSelectCommander(card, loading, chooseCommander, onClose)
   const draw = () => {
     selection.setSelectionError('')
@@ -275,16 +287,18 @@ export function RandomCommanderDialog({
   openCard,
   filtered,
   limit,
+  deckFormat,
 }: {
   onClose: () => void
   chooseCommander: (name: string) => Promise<boolean>
   openCard: (card: DeckCard) => void
   /** Absent when no Start filter is set: the draw is then always from every commander. */
   filtered?: FilteredCommanders
+  deckFormat?: DeckFormat
   limit: CommanderLimit
 }) {
   const { source, draw, chooseSource, chooseLimit, noMatches, card, loading, error, selection } =
-    useDraw({ filtered, limit, chooseCommander, onClose })
+    useDraw({ filtered, limit, deckFormat, chooseCommander, onClose })
   const { select, selecting, selectionError } = selection
   const close = () => {
     if (!selecting) onClose()

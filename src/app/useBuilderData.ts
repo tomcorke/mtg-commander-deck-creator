@@ -1,3 +1,4 @@
+import { brawlBasicType } from '../domain/commander-construction.ts'
 import { targetError, completesPair } from '../domain/brackets.ts'
 import { dismissedThemeCounts } from '../domain/recommendation-themes.ts'
 import { chooseLandsOpen } from './routes.ts'
@@ -161,6 +162,7 @@ function healthSuggestionCards(deps: BuilderDataDeps, missingHealthRoles: string
                 deps.powerTarget,
                 deck,
                 deps.comboLinks,
+                deps.deckFormat,
               ) &&
               rolesForCard(card).some((role) => missingHealthRoles.includes(role)) &&
               cards.findIndex((item) => item.name === card.name) === index,
@@ -175,6 +177,7 @@ export function buildLandPlan(deps: BuilderDataDeps) {
   const { deck, commanderDetails, deckTargets } = deps
   const identity: string[] = commanderDetails?.colours ?? []
   const input: LandFillCandidateInput = {
+    deckFormat: deps.deckFormat,
     deck,
     sideboard: deps.sideboard ?? [],
     queue: deps.queue ?? [],
@@ -206,6 +209,7 @@ export function buildLandPlan(deps: BuilderDataDeps) {
     maxPrice: deps.maxPrice,
     remainingBudget: remainingDeckBudget(deps.deckBudget, deck),
     allowed: landPlanAllowed(deck, identity, {
+      deckFormat: deps.deckFormat,
       excludeGameChangers: deps.excludeGameChangers,
       limitGameChangers: deps.limitGameChangers,
       powerTarget: input.powerTarget,
@@ -214,6 +218,10 @@ export function buildLandPlan(deps: BuilderDataDeps) {
   })
 }
 
+function colourlessBrawlBasics(deck: DeckCard[]) {
+  const chosen = deck.map(brawlBasicType).find(Boolean)
+  return ['Wastes', ...(chosen ? [chosen] : Object.values(basicLandNames))]
+}
 function buildDeckData(deps: BuilderDataDeps) {
   const { deck, commander, commanderDetails, deckTargets } = deps
   const analysis = analyseDeck(deck)
@@ -276,7 +284,9 @@ function buildDeckData(deps: BuilderDataDeps) {
     ? commanderDetails.colours.map(
         (colour: string) => basicLandNames[colour as keyof typeof basicLandNames],
       )
-    : ['Wastes']
+    : deps.deckFormat === 'brawl'
+      ? colourlessBrawlBasics(deck)
+      : ['Wastes']
   const displayedTypeCounts = [
     ['Land', analysis.counts.lands],
     ...cardTypes.map((type) => [type, analysis.typeCounts[type]] as const),
@@ -429,6 +439,7 @@ function themeAlternativeFinder(deps: BuilderDataDeps, batch: Card[]) {
       deps.powerTarget,
       deps.deck,
       deps.comboLinks,
+      deps.deckFormat,
     )
   const later = setAsideCards({
     // Entries the current pool or price cap left out stay off, as they do for the queue.
@@ -599,6 +610,7 @@ function buildRecommendationData(
   }
   const suggestFindingChanges = (findings: DeckDoctorFinding[], pool: Card[]) =>
     suggestDeckDoctorChanges({
+      deckFormat: deps.deckFormat,
       deck: deps.deck,
       commanderCount: commanderNames(deps.commander).length,
       commanderColours: deps.commanderDetails?.colours ?? [],
@@ -759,6 +771,7 @@ export function buildBuilderData(deps: BuilderDataDeps) {
       deps.queue,
       deps.sideboard,
       deps.deferredCards ?? [],
+      deps.deckFormat,
     ),
     ...buildRecommendationData(deps, deckData),
     ...buildSettingsSummary(deps),

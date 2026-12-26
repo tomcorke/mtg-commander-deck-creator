@@ -1,3 +1,12 @@
+/* Keep Options within the previous Display button's footprint at header wrap points. */
+.header-actions .start-options {
+  padding-inline: 14px;
+}
+@media (max-width: 800px) {
+  .header-actions .start-options {
+    padding-inline: 10px;
+  }
+}
 .recommendation-setup {
   min-width: 0;
   padding-left: 24px;

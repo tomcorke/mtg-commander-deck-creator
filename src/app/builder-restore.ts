@@ -39,6 +39,7 @@ export function restoreBuilderState(
     completedFetches: [],
     localCandidateBuffer: (saved.localCandidateBuffer ?? []).map(outOfLandSlot),
     recommendationOptionsChanged: false,
+    deckFormat: saved.deckFormat ?? 'commander',
     commander: saved.commander,
     commanderDetails: saved.commanderDetails,
     deck: saved.deck,

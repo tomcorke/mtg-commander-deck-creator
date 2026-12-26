@@ -1,3 +1,4 @@
+import { commanderScope, type DeckFormat } from '../domain/deck-format.ts'
 import { z } from 'zod'
 import {
   cardNameKey,
@@ -25,6 +26,7 @@ export type ScryfallIdentifier = {
 }
 export type ScryfallFetcher = typeof fetch
 export type CollectionFilters = {
+  deckFormat?: DeckFormat
   excludeGameChangers: boolean
   excludeTutors: boolean
   excludeExtraTurns: boolean
@@ -437,8 +439,9 @@ export async function fetchRandomScryfallCommander(
   previousOracleId?: string,
   signal?: AbortSignal,
   fetcher: ScryfallFetcher = fetch,
+  deckFormat?: DeckFormat,
 ) {
-  const query = `is:commander legal:commander date<=today${previousOracleId ? ` -oracleid:${previousOracleId}` : ''}`
+  const query = `${commanderScope(deckFormat)} date<=today${previousOracleId ? ` -oracleid:${previousOracleId}` : ''}`
   const response = await requestScryfall(
     `https://api.scryfall.com/cards/random?q=${encodeURIComponent(query)}`,
     fetcher,
@@ -711,7 +714,7 @@ function collectionQuery(
     .filter(Boolean)
     .join(' ')
   const setQuery = selectedSets.map((code) => `set:${code}`).join(' or ')
-  return `id<=${identity} legal:commander (${setQuery}) ${bracketFilters}`
+  return `id<=${identity} legal:${filters.deckFormat ?? 'commander'} (${setQuery}) ${bracketFilters}`
 }
 
 export async function fetchScryfallCollectionCount(
