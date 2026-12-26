@@ -1,3 +1,4 @@
+import { type DeckFormat } from '../../domain/deck-format.ts'
 import {
   useEffect,
   useRef,
@@ -51,6 +52,7 @@ type SearchRequest = {
   label?: string
 }
 type Props = {
+  deckFormat?: DeckFormat
   active: boolean
   appHeader: ReactNode
   commander: string
@@ -586,6 +588,18 @@ function cardLocation(name: string, deck: DeckCard[], sideboard: DeckCard[]) {
     .join(' · ')
 }
 
+function searchBlocker(
+  deck: DeckCard[],
+  sideboard: DeckCard[],
+  mainSlots: number,
+  colours: string[],
+  format?: DeckFormat,
+) {
+  if (format === 'brawl' && !mainSlots) return () => 'Remove a card to make room.'
+  return (card: ScryfallCard) =>
+    cardSearchError(card, mainSlots ? deck : sideboard, colours, format)
+}
+
 // eslint-disable-next-line max-lines-per-function -- The existing search workflow markup stays intact.
 export function CardSearchView({
   active,
@@ -597,6 +611,7 @@ export function CardSearchView({
   sideboard,
   excludeUnreleased,
   today,
+  deckFormat,
   cycleCommanderPrinting,
   changeCommander,
   openCommander,
@@ -632,7 +647,8 @@ export function CardSearchView({
   const returnFocus = useRef<HTMLElement | null>(null)
   const colours = commanderDetails?.colours ?? []
   const mainSlots = Math.max(0, mainLimit - deck.length)
-  const targetBoard = mainSlots ? deck : sideboard
+  const brawl = deckFormat === 'brawl'
+  const blocked = searchBlocker(deck, sideboard, mainSlots, colours, deckFormat)
   const usedNames = [...deck, ...sideboard].map(({ name }) => name)
   const available = cards.filter((card) => includeExisting || !usedNames.includes(card.name))
   const pageSize = searchPageSize(columns)
@@ -640,9 +656,7 @@ export function CardSearchView({
   const { start, end } = pageWindow(available.length, pageSize, page)
   const hidden = cards.length - available.length
   const visible = available.slice(start, end)
-  const selected = cards.filter(
-    (card) => selectedNames.includes(card.name) && !cardSearchError(card, targetBoard, colours),
-  )
+  const selected = cards.filter((card) => selectedNames.includes(card.name) && !blocked(card))
   const signature = JSON.stringify({ filters, order })
   const filtersSet =
     signature !==
@@ -677,7 +691,7 @@ export function CardSearchView({
   }, [request])
 
   const requestFor = (next: CardSearchFilters, nextOrder: string, label?: string) => ({
-    query: buildCardSearchQuery(next, colours, excludeUnreleased, today, themes),
+    query: buildCardSearchQuery(next, colours, excludeUnreleased, today, themes, deckFormat),
     order: nextOrder,
     page: 1,
     signature: JSON.stringify({ filters: next, order: nextOrder }),
@@ -723,7 +737,11 @@ export function CardSearchView({
       return
     }
     const mainCount = Math.min(chosen.length, mainSlots)
-    setNotice(`Added ${mainCount} to deck and ${chosen.length - mainCount} to sideboard.`)
+    setNotice(
+      brawl
+        ? `Added ${mainCount} to deck.`
+        : `Added ${mainCount} to deck and ${chosen.length - mainCount} to sideboard.`,
+    )
     setError('')
     setSelectedNames((current) =>
       current.filter((name) => !chosen.some((card) => card.name === name)),
@@ -775,8 +793,9 @@ export function CardSearchView({
           <p className="eyebrow">Card discovery</p>
           <h1>Search & add cards</h1>
           <p>
-            {deck.length}/100 in deck · {sideboard.length} in sideboard. Search stays open while you
-            add cards.
+            {deck.length}/100 in deck
+            {brawl ? ' (Arena Brawl)' : ` · ${sideboard.length} in sideboard`}. Search stays open
+            while you add cards.
           </p>
           <button className="nav-back" type="button" onClick={closePage}>
             Back to builder
@@ -836,7 +855,8 @@ export function CardSearchView({
                       <>
                         {total} matching {total === 1 ? 'card' : 'cards'}
                         {hasMore && ` · ${cards.length} loaded`}
-                        {hidden > 0 && ` · ${hidden} already in your deck or sideboard, hidden`}
+                        {hidden > 0 &&
+                          ` · ${hidden} already in your deck${brawl ? '' : ' or sideboard'}, hidden`}
                         {status === 'loading' && ' · Loading more…'}
                       </>
                     )}
@@ -868,7 +888,7 @@ export function CardSearchView({
                 setFirst(0)
               }}
             />
-            Show cards already in deck or sideboard
+            Show cards already in deck{!brawl && ' or sideboard'}
           </label>
           {request && request.signature !== signature && (
             <p className="search-notice">Filters changed. Search again to update results.</p>
@@ -908,7 +928,7 @@ export function CardSearchView({
           {request && status === 'idle' && !available.length && (
             <p>
               {cards.length
-                ? 'All loaded cards are already in your deck or sideboard. Show existing cards or load more results.'
+                ? 'All loaded cards are already in your list. Show existing cards or load more results.'
                 : 'No cards match these filters.'}
             </p>
           )}
@@ -931,14 +951,12 @@ export function CardSearchView({
                   <button
                     className="export"
                     type="button"
-                    disabled={!visible.some((card) => !cardSearchError(card, targetBoard, colours))}
+                    disabled={!visible.some((card) => !blocked(card))}
                     onClick={() =>
                       setSelectedNames((current) => [
                         ...new Set([
                           ...current,
-                          ...visible
-                            .filter((card) => !cardSearchError(card, targetBoard, colours))
-                            .map(({ name }) => name),
+                          ...visible.filter((card) => !blocked(card)).map(({ name }) => name),
                         ]),
                       ])
                     }
@@ -962,7 +980,7 @@ export function CardSearchView({
                     key={card.name}
                     card={card}
                     location={cardLocation(card.name, deck, sideboard)}
-                    error={cardSearchError(card, targetBoard, colours)}
+                    error={blocked(card)}
                     selected={bulk ? selected.some(({ name }) => name === card.name) : null}
                     onSelect={() =>
                       setSelectedNames((current) =>
@@ -976,7 +994,7 @@ export function CardSearchView({
                       openCard(card)
                     }}
                     onAdd={() => add([card])}
-                    fullDeck={!mainSlots}
+                    fullDeck={!mainSlots && !brawl}
                   />
                 ))}
               </div>
@@ -1006,19 +1024,45 @@ export function CardSearchView({
         </section>
       </div>
       {selected.length > 0 && (
-        <div className="card-search-selection-bar" role="region" aria-label="Selected search cards">
-          <span>
-            {selected.length} selected · {Math.min(selected.length, mainSlots)} to deck ·{' '}
-            {Math.max(0, selected.length - mainSlots)} to sideboard
-          </span>
-          <button className="export" type="button" onClick={() => setSelectedNames([])}>
-            Clear selection
-          </button>
-          <button className="primary" type="button" onClick={() => add(selected)}>
-            Add selected ({selected.length})
-          </button>
-        </div>
+        <SearchSelection
+          count={selected.length}
+          mainSlots={mainSlots}
+          brawl={brawl}
+          clear={() => setSelectedNames([])}
+          add={() => add(selected)}
+        />
       )}
     </main>
+  )
+}
+
+function SearchSelection({
+  count,
+  mainSlots,
+  brawl,
+  clear,
+  add,
+}: {
+  count: number
+  mainSlots: number
+  brawl: boolean
+  clear: () => void
+  add: () => void
+}) {
+  return (
+    <div className="card-search-selection-bar" role="region" aria-label="Selected search cards">
+      <span>
+        {count} selected{' '}
+        {brawl
+          ? `(${mainSlots} spaces left)`
+          : `- ${Math.min(count, mainSlots)} to deck - ${Math.max(0, count - mainSlots)} to sideboard`}
+      </span>
+      <button className="export" type="button" onClick={clear}>
+        Clear selection
+      </button>
+      <button className="primary" type="button" disabled={brawl && count > mainSlots} onClick={add}>
+        Add selected ({count})
+      </button>
+    </div>
   )
 }

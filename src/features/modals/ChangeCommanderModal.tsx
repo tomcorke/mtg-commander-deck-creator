@@ -1,3 +1,4 @@
+import { type DeckFormat } from '../../domain/deck-format.ts'
 import { useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 
 import { useCommanderDiscovery, usePartnerDiscovery } from '../../app/useCommanderDiscovery.ts'
@@ -102,6 +103,7 @@ function ChangeOutcome({
 type Choice = { raw: ScryfallCard; card: DeckCard }
 
 type Props = {
+  deckFormat?: DeckFormat
   commander: string
   deck: DeckCard[]
   commanderColours: string[]
@@ -117,6 +119,7 @@ const sameNames = (left: string[], right: string[]) =>
 
 /** One commander result's choose button and note; a partner ability may cover missing colours. */
 function commanderAction(
+  deckFormat: DeckFormat | undefined,
   choice: Choice,
   current: string[],
   remaining: DeckCard[],
@@ -124,8 +127,8 @@ function commanderAction(
   choose: (choice: Choice) => void,
 ) {
   const { card, raw } = choice
-  const legal = commanderPromotionInfo(card, remaining)
-  const pairable = canAddPartner(card)
+  const legal = commanderPromotionInfo(card, remaining, [], deckFormat)
+  const pairable = deckFormat !== 'brawl' && canAddPartner(card)
   const isCurrent = current.includes(card.name)
   const usable = Boolean(legal && (legal.canPromote || pairable) && (!isCurrent || pairable))
   const currentLabel = current.length > 1 ? 'Change partner' : 'Add partner'
@@ -317,6 +320,7 @@ function ChangeConfirm({
 /** "Change commander" button and its dialog: picks a new commander or pair and keeps the deck. */
 // eslint-disable-next-line max-lines-per-function -- The dialog markup stays together.
 export function ChangeCommander({
+  deckFormat,
   commander,
   deck,
   commanderColours,
@@ -336,13 +340,16 @@ export function ChangeCommander({
   const [selected, setSelected] = useState<Choice | null>(null)
   const [partner, setPartner] = useState<Choice | null>(null)
   const [step, setStep] = useState<'commanders' | 'partner'>('commanders')
-  const discovery = useCommanderDiscovery({ theme: '', colours, search, owned: limit.owned }, open)
+  const discovery = useCommanderDiscovery(
+    { deckFormat, theme: '', colours, search, owned: limit.owned },
+    open,
+  )
   const close = () => setOpen(false)
   const dialog = useDialogFocus(open, close)
   const choose = (choice: Choice) => {
     setSelected(choice)
     setPartner(null)
-    if (canAddPartner(choice.card)) setStep('partner')
+    if (deckFormat !== 'brawl' && canAddPartner(choice.card)) setStep('partner')
   }
   // Turning the limit on drops an unowned choice, which the list no longer offers.
   const chooseLimit = (active: boolean) => {
@@ -411,6 +418,7 @@ export function ChangeCommander({
               />
             ) : (
               <CommanderStep
+                deckFormat={deckFormat}
                 required={required}
                 colours={colours}
                 setColours={setColours}
@@ -437,6 +445,7 @@ export function ChangeCommander({
                 openCard={openCard}
                 partnerAction={
                   step === 'commanders' &&
+                  deckFormat !== 'brawl' &&
                   canAddPartner(selected.card) && (
                     <button className="export" type="button" onClick={() => setStep('partner')}>
                       {partner ? 'Change partner' : 'Add a partner'}
@@ -490,6 +499,7 @@ function NoMatches({ owned, includeUnowned }: { owned: boolean; includeUnowned: 
 
 /** The commander search: colours, name, and the result grid with its pages. */
 function CommanderStep({
+  deckFormat,
   required,
   colours,
   setColours,
@@ -509,6 +519,7 @@ function CommanderStep({
   setColours: Dispatch<SetStateAction<string[]>>
   search: string
   setSearch: (search: string) => void
+  deckFormat?: DeckFormat
   discovery: ReturnType<typeof useCommanderDiscovery>
   current: string[]
   remaining: DeckCard[]
@@ -565,6 +576,7 @@ function CommanderStep({
           `${discovery.total?.toLocaleString() ?? discovery.count} ${discovery.count === 1 && !discovery.more ? 'commander' : 'commanders'}`}
       </p>
       <CommanderResultTiles
+        deckFormat={deckFormat}
         discovery={discovery}
         current={current}
         remaining={remaining}
@@ -586,6 +598,7 @@ function CommanderStep({
 }
 
 function CommanderResultTiles({
+  deckFormat,
   discovery,
   current,
   remaining,
@@ -593,6 +606,7 @@ function CommanderResultTiles({
   choose,
   openCard,
 }: {
+  deckFormat?: DeckFormat
   discovery: ReturnType<typeof useCommanderDiscovery>
   current: string[]
   remaining: DeckCard[]
@@ -606,6 +620,7 @@ function CommanderResultTiles({
       {discovery.suggestions.map(({ card }) => {
         const chosen = selected === card.name
         const { action, note } = commanderAction(
+          deckFormat,
           { raw: card, card: toDeckCard(card) },
           current,
           remaining,

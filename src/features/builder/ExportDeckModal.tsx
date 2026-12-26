@@ -9,6 +9,7 @@ import { useEffect } from 'react'
 import { PrintChecklist } from './PrintChecklist.tsx'
 
 type Props = {
+  arenaBrawl?: boolean
   commander: string
   deckName: string
   copied: boolean | 'failed'
@@ -126,12 +127,13 @@ function ExportActions({
 }
 
 function FormatChoice({
+  arenaBrawl,
   exportFormat,
   setExportFormat,
-}: Pick<Props, 'exportFormat' | 'setExportFormat'>) {
+}: Pick<Props, 'arenaBrawl' | 'exportFormat' | 'setExportFormat'>) {
   const formats: [ExportFormat, string][] = [
     ['moxfield', 'Moxfield'],
-    ['plain', 'Plain text'],
+    ['plain', arenaBrawl ? 'Arena text' : 'Plain text'],
     ['csv', 'CSV'],
   ]
   return (
@@ -151,6 +153,7 @@ function FormatChoice({
 }
 
 export function ExportDeckModal({
+  arenaBrawl,
   commander,
   deckName,
   copied,
@@ -197,14 +200,12 @@ export function ExportDeckModal({
         aria-modal="true"
         aria-labelledby="export-title"
       >
-        <div className="export-heading">
-          <div>
-            <p className="eyebrow">Export deck</p>
-            <h2 id="export-title">Copy your deck list</h2>
-          </div>
-          <ModalCloseButton onClick={closeModal} label="Close export" />
-        </div>
-        <FormatChoice exportFormat={exportFormat} setExportFormat={setExportFormat} />
+        <ExportHeading closeModal={closeModal} />
+        <FormatChoice
+          arenaBrawl={arenaBrawl && !neededOnly}
+          exportFormat={exportFormat}
+          setExportFormat={setExportFormat}
+        />
         {hasOwnedCards && (
           <NeededChoice
             neededOnly={neededOnly}
@@ -247,6 +248,18 @@ export function ExportDeckModal({
       {deckCount > 0 && (
         <PrintChecklist {...{ commander, deckName, deck, sideboard, ownedCards, neededOnly }} />
       )}
+    </div>
+  )
+}
+
+function ExportHeading({ closeModal }: Pick<Props, 'closeModal'>) {
+  return (
+    <div className="export-heading">
+      <div>
+        <p className="eyebrow">Export deck</p>
+        <h2 id="export-title">Copy your deck list</h2>
+      </div>
+      <ModalCloseButton onClick={closeModal} label="Close export" />
     </div>
   )
 }

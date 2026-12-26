@@ -1,3 +1,4 @@
+import { type DeckFormat } from './deck-format.ts'
 import { completesPair, targetError } from './brackets.ts'
 import { buildEdhrecRecommendations, excludedByOptions } from './recommendation-sources.ts'
 import { isTopThemeFavourite, slotReason } from './recommendation-scoring.ts'
@@ -137,6 +138,7 @@ export type PreparedCandidates = { pool: Card[]; limited: boolean; error?: strin
  * returns fewer than four legal cards, then theme, mechanic and role-gap additions, then the collection.
  */
 export type CandidatePreparationOptions = {
+  deckFormat?: DeckFormat
   identity: string[]
   includeCreature: boolean
   collectionMode: CollectionMode
@@ -164,7 +166,7 @@ function prepareCoreCandidates(
             card.color_identity?.every((colour) => options.identity.includes(colour)),
           ),
           policy,
-        ).filter((card) => !cardConstructionError(card, [], options.identity))
+        ).filter((card) => !cardConstructionError(card, [], options.identity, options.deckFormat))
       : []
   let pool: Card[] = edhrec
   const limited = edhrec.length < 4
@@ -248,6 +250,7 @@ export function prepareCandidates(
 
 /** Everything that decides the queue for one pool, as plain data. */
 export type RecommendState = {
+  deckFormat?: DeckFormat
   commander: string
   identity: string[]
   pool: Card[]
@@ -322,7 +325,7 @@ function eligiblePool(state: RecommendState, exclusions: Recommendation['exclusi
       exclusions.push({ name: card.name, reason: 'power', detail: power })
       return false
     }
-    const detail = cardConstructionError(card, [], state.identity)
+    const detail = cardConstructionError(card, [], state.identity, state.deckFormat)
     if (detail) exclusions.push({ name: card.name, reason: 'illegal', detail })
     return !detail
   })

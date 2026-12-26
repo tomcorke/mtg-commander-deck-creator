@@ -1,3 +1,4 @@
+import { type DeckFormat } from './deck-format.ts'
 import {
   planFetches,
   mergeBoundaryResults,
@@ -88,6 +89,7 @@ export type BuilderState = {
   today: string
   addZoneChoice: AddZoneChoice
   signatureDeckKey: string
+  deckFormat?: DeckFormat
   commander: string
   commanderDetails: CommanderDetails | null
   deck: DeckCard[]
@@ -253,6 +255,7 @@ export type BuilderAction =
   | { type: 'startOver'; today: string; signatureDeckKey: string }
   | {
       type: 'beginRecommendations'
+      deckFormat?: DeckFormat
       commander: string
       preserveDeck: boolean
       progress?: BuilderProgress
@@ -442,6 +445,7 @@ function decision(
       state.powerTarget,
       state.deck,
       state.comboLinks,
+      state.deckFormat,
     )
     if (error) return { state, fetchRequests: [], error: `${card.name}: ${error}` }
   }
@@ -565,6 +569,7 @@ function addSetAside(state: BuilderState, lifted: BuilderState, card: Card): Bui
     state.powerTarget,
     state.deck,
     state.comboLinks,
+    state.deckFormat,
   )
   if (error) return invalid(state, `${card.name}: ${error}`)
   return {
@@ -803,7 +808,7 @@ function applyAddGuidanceOrAddCollection(
   const board = addsToSideboard(state) ? 'sideboard' : 'deck'
   const error =
     action.type === 'addCollection'
-      ? cardConstructionError(added, state[board], identity)
+      ? cardConstructionError(added, state[board], identity, state.deckFormat)
       : recommendationDataError(
           added,
           state[board],
@@ -812,6 +817,7 @@ function applyAddGuidanceOrAddCollection(
           state.powerTarget,
           state.deck,
           state.comboLinks,
+          state.deckFormat,
         )
   return error
     ? invalid(state, `${added.name}: ${error}`)
@@ -835,6 +841,7 @@ function applyAddSearch(
       state.sideboard,
       identity,
       mainDeckLimit(state),
+      state.deckFormat,
     )
     const names = new Set(action.cards.map((card) => card.name))
     return done({
@@ -868,6 +875,9 @@ function applyAddBasics(
       identity,
       excludesGameChangers({ ...state, deck }),
       state.powerTarget,
+      undefined,
+      undefined,
+      state.deckFormat,
     )
     if (error) return invalid(state, `${added.name}: ${error}`)
     deck.push(added)
@@ -876,7 +886,7 @@ function applyAddBasics(
     if (!Number.isInteger(count) || count < 0 || count > 100)
       return invalid(state, 'Invalid basic-land count.')
     if (!/\bBasic\b/.test(card.typeLine)) return invalid(state, 'Choose a basic land.')
-    const error = cardConstructionError(card, state.deck, identity)
+    const error = cardConstructionError(card, state.deck, identity, state.deckFormat)
     if (error) return invalid(state, error)
   }
   const additions = action.cards.flatMap(({ card, count }) =>
@@ -898,7 +908,7 @@ function applyAddOneBasic(
   action: Extract<BuilderAction, { type: 'addOneBasic' }>,
 ): BuilderActionResult {
   const identity = state.commanderDetails?.colours ?? []
-  const error = cardConstructionError(action.card, state.deck, identity)
+  const error = cardConstructionError(action.card, state.deck, identity, state.deckFormat)
   return error ? invalid(state, error) : done({ ...state, deck: [...state.deck, action.card] })
 }
 
@@ -926,7 +936,7 @@ function applyMoveCard(
   if (!card) return done(state)
   const destination = action.board === 'deck' ? 'sideboard' : 'deck'
   if (destination === 'deck') {
-    const error = cardConstructionError(card, state.deck, identity)
+    const error = cardConstructionError(card, state.deck, identity, state.deckFormat)
     if (error) return invalid(state, `${card.name}: ${error}`)
   }
   return done({
@@ -940,7 +950,7 @@ function applyCommanders(
   state: BuilderState,
   action: Extract<BuilderAction, { type: 'commanders' }>,
 ): BuilderActionResult {
-  const error = commanderConstructionError(action.cards)
+  const error = commanderConstructionError(action.cards, state.deckFormat)
   if (error) return invalid(state, error)
   return done({
     ...state,
@@ -966,6 +976,7 @@ function applyDoctorApply(
       sideboard: state.sideboard,
       commanderCount: commanderNames(state.commander).length,
       commanderColours: identity,
+      deckFormat: state.deckFormat,
     })
     const planned = result.deck.filter(
       (card) => !action.additions.some((add) => add.name === card.name),
@@ -980,6 +991,8 @@ function applyDoctorApply(
         excludesGameChangers({ ...state, deck: planned }),
         state.powerTarget,
         planned,
+        undefined,
+        state.deckFormat,
       )
       if (error) return invalid(state, error)
       planned.push(card)
@@ -1010,6 +1023,7 @@ function applyDoctorUndo(
       sideboard: state.sideboard,
       commanderCount: commanderNames(state.commander).length,
       commanderColours: identity,
+      deckFormat: state.deckFormat,
       record: { ...record, cutCard: action.refreshedCut },
     })
     return done({
@@ -1038,7 +1052,7 @@ function applyPromotion(
   )
   if (!promotion.canPromote)
     return invalid(state, promotion.error ?? 'This card cannot lead the current deck.')
-  const error = commanderConstructionError(candidates)
+  const error = commanderConstructionError(candidates, state.deckFormat)
   if (error) return invalid(state, error)
   const names = candidates.map(({ name }) => name)
   const commander = commanderKey(names)
@@ -1106,7 +1120,12 @@ function applyBuildStartingDeck(
   // A final full check, so a planning slip can never leave an illegal deck.
   const identity = state.commanderDetails.colours
   for (let index = state.deck.length; index < deck.length; index += 1) {
-    const error = cardConstructionError(deck[index], deck.slice(0, index), identity)
+    const error = cardConstructionError(
+      deck[index],
+      deck.slice(0, index),
+      identity,
+      state.deckFormat,
+    )
     if (error) return invalid(state, `${deck[index].name}: ${error}`)
   }
   if (deck.length !== 100) return invalid(state, 'Could not fill the deck to 100 cards.')
@@ -1341,6 +1360,11 @@ export function applyBuilderAction(
   action: BuilderAction,
 ): BuilderActionResult {
   const result = reduceWithFetches(state, action)
+  if (
+    result.state.deckFormat === 'brawl' &&
+    (result.state.deck.length > 100 || result.state.sideboard.length > state.sideboard.length)
+  )
+    return invalid(state, 'Arena Brawl allows 100 cards and no sideboard. Remove a card first.')
   if (!state.lastDecision || result.error || !commitsBatch.has(action.type)) return result
   // Advancing ranks with the extra theme too, so an Off-theme ignore reinforced it as well.
   const extra =

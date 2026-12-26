@@ -514,7 +514,7 @@ export function BuilderView({ model }: { model: BuilderViewModel }) {
       }}
     />
   )
-  const zoneToggle = (
+  const zoneToggle = model.deckFormat !== 'brawl' && (
     <AddZoneToggle zone={toSideboard ? 'sideboard' : 'deck'} onChange={model.chooseAddZone} />
   )
   const unrepresentedBasicNames = legalBasicNames.filter(
@@ -637,6 +637,7 @@ export function BuilderView({ model }: { model: BuilderViewModel }) {
               model.powerTarget,
               model.deck,
               model.comboLinks,
+              model.deckFormat,
             )
           }
           toSideboard={toSideboard}
@@ -648,6 +649,7 @@ export function BuilderView({ model }: { model: BuilderViewModel }) {
       )}
       {showCollectionBrowser && (
         <CollectionBrowserDialog
+          deckFormat={model.deckFormat}
           cards={collectionBrowserCards}
           error={collectionBrowserError}
           state={collectionBrowserState}
@@ -889,8 +891,14 @@ export function BuilderView({ model }: { model: BuilderViewModel }) {
                     ? 'Main deck complete'
                     : 'Main deck needs validation'}
               </p>
-              <h2>{toSideboard ? 'Build your sideboard' : 'Adding to the main deck'}</h2>
-              <p>Move any card between main deck and sideboard from its details.</p>
+              {model.deckFormat === 'brawl' ? (
+                <h2>Arena Brawl ? 100 cards</h2>
+              ) : (
+                <>
+                  <h2>{toSideboard ? 'Build your sideboard' : 'Adding to the main deck'}</h2>
+                  <p>Move any card between main deck and sideboard from its details.</p>
+                </>
+              )}
             </div>
           )}
           {model.playStyleStep ? (
@@ -949,6 +957,7 @@ export function BuilderView({ model }: { model: BuilderViewModel }) {
                         model.powerTarget,
                         model.deck,
                         model.comboLinks,
+                        model.deckFormat,
                       ),
                   ).length
                 }
@@ -993,6 +1002,7 @@ export function BuilderView({ model }: { model: BuilderViewModel }) {
                     model.powerTarget,
                     model.deck,
                     model.comboLinks,
+                    model.deckFormat,
                   )
                   return (
                     <article
@@ -1201,13 +1211,18 @@ export function BuilderView({ model }: { model: BuilderViewModel }) {
                         showSubThemes={activeSubThemes.length > 0}
                         showCombo={openPower(model.powerTarget)}
                       />
-                      {commanderPromotionInfo(card, deck, commanderDetails?.colours ?? [])
-                        ?.canPromote && (
+                      {commanderPromotionInfo(
+                        card,
+                        deck,
+                        commanderDetails?.colours ?? [],
+                        model.deckFormat,
+                      )?.canPromote && (
                         <CommanderPromotion
                           info={commanderPromotionInfo(
                             card,
                             deck,
                             commanderDetails?.colours ?? [],
+                            model.deckFormat,
                           )!}
                           onPromote={() => void promoteToCommander(card)}
                           onOpenCard={model.openCardReference}
@@ -1533,7 +1548,9 @@ export function BuilderView({ model }: { model: BuilderViewModel }) {
         <section className="deck-board" aria-labelledby="deck-list-title">
           <div className="deck-board-heading">
             <div>
-              <p className="eyebrow">Your deck</p>
+              <p className="eyebrow">
+                {model.deckFormat === 'brawl' ? 'Arena Brawl' : 'Your deck'}
+              </p>
               <h2 id="deck-list-title">
                 {deck.length} card{deck.length === 1 ? '' : 's'}
               </h2>

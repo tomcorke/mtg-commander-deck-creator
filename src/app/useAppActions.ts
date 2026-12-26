@@ -164,7 +164,12 @@ async function startInWorkspace(
     ? undefined
     : { id: crypto.randomUUID(), today: new Date().toISOString().slice(0, 10) }
   return startRecommendations(
-    { ...deps, buildIdentity, today: buildIdentity?.today ?? deps.today },
+    {
+      ...deps,
+      deckFormat: preserveDeck ? state.deckFormat : state.newDeckFormat,
+      buildIdentity,
+      today: buildIdentity?.today ?? deps.today,
+    },
     name,
     preserveDeck,
     progress,
@@ -549,6 +554,7 @@ function useBuilderActions(state: AppState, routing: RoutingActions, remote: Rem
         state.commanderDetails?.colours ?? [],
         state.collectionSets,
         {
+          deckFormat: state.deckFormat,
           excludeGameChangers: state.excludeGameChangers,
           excludeTutors: state.excludeTutors,
           excludeExtraTurns: state.excludeExtraTurns,

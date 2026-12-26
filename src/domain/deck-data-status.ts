@@ -1,3 +1,4 @@
+import { type DeckFormat } from './deck-format.ts'
 import type { ComboLink } from './combo-index.ts'
 import { completesPair, gameChanger, targetError } from './brackets.ts'
 import type { PowerTarget } from './recommendation-types.ts'
@@ -14,8 +15,9 @@ export function recommendationDataError(
   target?: PowerTarget,
   main = deck,
   links?: ComboLink[],
+  format?: DeckFormat,
 ) {
-  const construction = cardConstructionError(card, deck, colours)
+  const construction = cardConstructionError(card, deck, colours, format)
   if (construction) return construction
   if (excludeGameChangers && gameChanger(card) !== false)
     return gameChanger(card)
@@ -32,21 +34,24 @@ export function deckDataStatus(
   queue: Card[],
   sideboard: DeckCard[],
   deferred: { card: Card }[],
+  format?: DeckFormat,
 ) {
   const commanders = deck.slice(0, commanderNames(commander).length)
   const identity = [...new Set(commanders.flatMap((card) => card.colorIdentity ?? []))]
-  const commanderError = commanderConstructionError(commanders)
+  const commanderError = commanderConstructionError(commanders, format)
   const errors = deck.flatMap((card, index) => {
-    const error = cardConstructionError(card, deck.slice(0, index), identity)
+    const error = cardConstructionError(card, deck.slice(0, index), identity, format)
     return error ? [{ card, message: error }] : []
   })
+  if (format === 'brawl' && sideboard.length)
+    errors.push({ card: sideboard[0], message: 'Arena Brawl decks cannot have a sideboard.' })
   const named = commanders.find((card) => commanderError.startsWith(`${card.name}: `))
   if (named) errors.unshift({ card: named, message: commanderError.slice(named.name.length + 2) })
   else if (commanderError && deck[0]) errors.unshift({ card: deck[0], message: commanderError })
   const cards = [...deck, ...sideboard, ...queue, ...deferred.map(({ card }) => card)]
   const unique = [...new Map(cards.map((card) => [cardDataKey(card), card])).values()]
   const warnings = unique.flatMap((card) => {
-    const error = cardConstructionError(card, [], identity)
+    const error = cardConstructionError(card, [], identity, format)
     const policy = gameChanger(card) === undefined ? 'Game Changer status is unknown.' : ''
     return [error, policy, ...(card.dataWarnings ?? [])]
       .filter(Boolean)

@@ -6,6 +6,7 @@ import {
   type BuilderAction,
   type BuilderState,
 } from './builder-state.ts'
+import { deckDataStatus } from './deck-data-status.ts'
 import { builderPoolKey } from './builder-settings.ts'
 import { toCard, toDeckCard, type Card, type ScryfallCard } from './card-model.ts'
 import { cardConstructionError } from './commander-construction.ts'
@@ -584,4 +585,33 @@ test('land planning, land confirmation and Doctor account for earlier pieces in 
     assert.match(result.error ?? '', /two-card combo/)
     assert.equal(result.state, state)
   }
+})
+
+test('Arena Brawl generates a legal 100-card deck and prevents sideboarding', () => {
+  const legalities = { commander: 'not_legal', brawl: 'legal' }
+  const leader = { ...commander, typeLine: 'Legendary Planeswalker', brawlLegality: 'legal' }
+  const state = builder({
+    deckFormat: 'brawl',
+    deck: [leader],
+    queue: [
+      card('Arena only', { legalities }),
+      card('Banned', { legalities: { commander: 'legal', brawl: 'banned' } }),
+      card('Other colour', { legalities, color_identity: ['B'] }),
+      card('Unknown'),
+    ],
+  })
+  const result = apply(state, {
+    type: 'buildStartingDeck',
+    basics: [{ ...forest, brawlLegality: 'legal' }],
+  })
+  assert.equal(result.error, undefined)
+  const { deck } = result.state
+  assert.equal(deck.length, 100)
+  assert.deepEqual(names(deck.filter((c) => c.name !== 'Forest')), ['Leader', 'Arena only'])
+  assert.ok(deckDataStatus(deck, 'Leader', [], [], [], 'brawl').deckComplete)
+  assert.ok(!deckDataStatus(deck, 'Leader', [], [], []).deckComplete)
+  assert.ok(!deckDataStatus(deck, 'Leader', [], [forest], [], 'brawl').deckComplete)
+  const move = apply(result.state, { type: 'moveCard', board: 'deck', index: 1 })
+  assert.match(move.error ?? '', /no sideboard/)
+  assert.equal(move.state, result.state)
 })

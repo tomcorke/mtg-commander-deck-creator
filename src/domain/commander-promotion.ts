@@ -1,3 +1,4 @@
+import { type DeckFormat } from './deck-format.ts'
 import type { DeckCard } from './card-model.ts'
 
 const manaColours = ['W', 'U', 'B', 'R', 'G'] as const
@@ -47,7 +48,11 @@ function hasEligibleLegendaryType(typeLine: string, hasPowerToughness: boolean) 
   )
 }
 
-export function isCommanderCandidate(card: CommanderCandidate) {
+export function isCommanderCandidate(card: CommanderCandidate, format?: DeckFormat) {
+  if (format === 'brawl')
+    return typeLines(card).some(
+      (line) => /\bLegendary\b/.test(line) && /\b(Creature|Planeswalker)\b/.test(line),
+    )
   const text =
     card.faces[0]?.detail ?? (card.faces.length ? card.detail.split('\n')[0] : card.detail)
   if (/can be your commander/i.test(text)) return true
@@ -60,8 +65,9 @@ export function commanderPromotionInfo<T extends CommanderCandidate>(
   candidate: CommanderCandidate,
   deck: T[],
   commanderColours: string[] = [],
+  format?: DeckFormat,
 ): CommanderPromotionInfo<T> | null {
-  if (!isCommanderCandidate(candidate)) return null
+  if (!isCommanderCandidate(candidate, format)) return null
   return commandersPromotionInfo([candidate], deck, commanderColours)
 }
 

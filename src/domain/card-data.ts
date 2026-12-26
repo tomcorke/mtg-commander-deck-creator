@@ -55,6 +55,7 @@ export function currentCardData<T extends DeckCard>(card: T, fetched: ScryfallCa
     ...(card.localIndexSnapshot !== undefined && { localIndexSnapshot: false }),
     oracleId: fresh.oracleId,
     commanderLegality: fresh.commanderLegality,
+    brawlLegality: fresh.brawlLegality,
     colorIdentity: fresh.colorIdentity,
     manaValue: fresh.manaValueKnown ? fresh.manaValue : card.manaValue,
     manaValueKnown: fresh.manaValueKnown,

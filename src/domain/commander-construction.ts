@@ -1,3 +1,4 @@
+import { type DeckFormat } from './deck-format.ts'
 import type { DeckCard } from './card-model.ts'
 import { partnerPairError } from './commander-pairing.ts'
 import { isCommanderCandidate } from './commander-promotion.ts'
@@ -28,10 +29,18 @@ export function cardCopyLimit(card: DeckCard) {
   return limit ? (copyNumbers[limit.toLowerCase()] ?? Number(limit)) : 1
 }
 
-export function cardConstructionError(card: DeckCard, deck: DeckCard[], colours: string[]) {
+export function cardConstructionError(
+  card: DeckCard,
+  deck: DeckCard[],
+  colours: string[],
+  format?: DeckFormat,
+) {
   if (card.dataStatus === 'pending') return 'Current card data is being checked.'
   if (card.dataStatus === 'unavailable') return 'Current card data is unavailable.'
-  if (card.commanderLegality !== 'legal') return 'Card is not verified legal in Commander.'
+  if (format === 'brawl') {
+    if (card.brawlLegality === 'banned') return 'Card is banned in Arena Brawl.'
+    if (card.brawlLegality !== 'legal') return 'Card is not verified legal in Arena Brawl.'
+  } else if (card.commanderLegality !== 'legal') return 'Card is not verified legal in Commander.'
   if (!card.colorIdentity) return 'Card colour identity is unknown. Refresh its card data.'
   if (card.manaValueKnown === false || !Number.isFinite(card.manaValue))
     return 'Card mana value is unknown. Refresh its card data.'
@@ -48,15 +57,16 @@ export function cardConstructionError(card: DeckCard, deck: DeckCard[], colours:
   return ''
 }
 
-export function commanderConstructionError(commanders: DeckCard[]) {
+export function commanderConstructionError(commanders: DeckCard[], format?: DeckFormat) {
+  if (format === 'brawl' && commanders.length !== 1) return 'Choose one Arena Brawl commander.'
   if (!commanders.length || commanders.length > 2) return 'Choose one commander or a partner pair.'
   for (const card of commanders) {
-    const error = cardConstructionError(card, [], card.colorIdentity ?? [])
+    const error = cardConstructionError(card, [], card.colorIdentity ?? [], format)
     if (error) return `${card.name}: ${error}`
     if (['The Prismatic Piper', 'Faceless One'].includes(card.name))
       return `${card.name}: chosen-colour commanders are not supported yet.`
   }
   if (commanders.length === 1)
-    return isCommanderCandidate(commanders[0]) ? '' : 'This card cannot be your commander.'
+    return isCommanderCandidate(commanders[0], format) ? '' : 'This card cannot be your commander.'
   return partnerPairError(commanders[0], commanders[1])
 }

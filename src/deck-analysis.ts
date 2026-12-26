@@ -12,6 +12,7 @@ export type AddZoneChoice = { zone: AddZone; full: boolean } | null
  */
 // Takes the app's loosely typed state and action deps as well as plain objects.
 export const addZone = (state: Record<string, any>): AddZone => {
+  if (state.deckFormat === 'brawl') return 'deck'
   const full = (state.deck?.length ?? 0) >= 100
   const choice: AddZoneChoice = state.addZoneChoice ?? null
   return choice?.full === full ? choice.zone : full ? 'sideboard' : 'deck'
@@ -20,7 +21,13 @@ export const addsToSideboard = (state: Record<string, any>): boolean =>
   addZone(state) === 'sideboard'
 /** Main-deck size a multi-card add fills before the rest spills to the sideboard. */
 export const mainDeckLimit = (state: Record<string, any>): number =>
-  addsToSideboard(state) ? 0 : (state.deck?.length ?? 0) >= 100 ? Infinity : 100
+  state.deckFormat === 'brawl'
+    ? 100
+    : addsToSideboard(state)
+      ? 0
+      : (state.deck?.length ?? 0) >= 100
+        ? Infinity
+        : 100
 export const deckBecameComplete = (previousCount: number, nextCount: number) =>
   previousCount < 100 && nextCount >= 100
 export const shouldAutoOpenDeckReview = (

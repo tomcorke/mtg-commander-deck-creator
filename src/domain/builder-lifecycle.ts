@@ -10,6 +10,7 @@ export function resetBuilder(
     ...state,
     today: identity.today,
     signatureDeckKey: identity.signatureDeckKey,
+    deckFormat: 'commander',
     commander: '',
     commanderDetails: null,
     theme: '',
@@ -69,6 +70,7 @@ export function beginBuilderRecommendations(
       }
   return {
     ...base,
+    deckFormat: action.preserveDeck ? state.deckFormat : (action.deckFormat ?? 'commander'),
     commander: action.commander,
     commanderDetails: null,
     queue: [],

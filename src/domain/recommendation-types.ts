@@ -1,3 +1,4 @@
+import { type DeckFormat } from './deck-format.ts'
 import type { OwnedQuantities, OwnershipMode } from './owned-cards.ts'
 import type { PackageCounts, TypalCounts } from './strategy-packages.ts'
 import type { CardFinish } from './card-model.ts'
@@ -78,6 +79,7 @@ export type RecommendationCard = {
   colorIdentity?: string[]
   oracleId?: string
   commanderLegality?: string
+  brawlLegality?: string
   manaValueKnown?: boolean
   gameChanger?: boolean
   dataStatus?: 'pending' | 'unavailable'
@@ -112,6 +114,7 @@ export type RecommendationCard = {
   collectionMatch?: boolean
 }
 export type RecommendationOptions = {
+  deckFormat?: DeckFormat
   includeCreature: boolean
   excludeGameChangers: boolean
   excludeTutors: boolean

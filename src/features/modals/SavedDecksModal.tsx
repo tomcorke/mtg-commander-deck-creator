@@ -163,6 +163,7 @@ export function SavedDecksModal({
                       )
                     )}
                     <small>
+                      {draft.state.deckFormat === 'brawl' && 'Arena Brawl - '}
                       {draft.state.deck.length}/100 cards · Saved{' '}
                       <DraftSavedTime updatedAt={draft.updatedAt} />
                     </small>
@@ -307,6 +308,7 @@ export function SavedDecksModal({
                 {saved.name !== commanderLabel(saved.state.commander) && <b>{saved.name}</b>}
                 <CommanderLine card={saved.state.deck[0]} openCard={openCard} />
                 <small>
+                  {saved.state.deckFormat === 'brawl' && 'Arena Brawl - '}
                   {saved.state.deck.length}/100 cards · Updated{' '}
                   <DraftSavedTime updatedAt={saved.updatedAt} />
                 </small>

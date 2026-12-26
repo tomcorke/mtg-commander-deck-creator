@@ -1,3 +1,4 @@
+import { commanderScope } from '../domain/deck-format.ts'
 import { builderAction, type AppActionContext } from './builder-action.ts'
 import { deckCommanders, landFillCandidates, selectedThemes } from '../domain/bulk-add.ts'
 import { landSearchReason } from '../domain/land-plan.ts'
@@ -144,7 +145,7 @@ export async function landSearchCandidates(deps: AppActionContext): Promise<Card
       deps.collectionMode === 'only' && deps.collectionSets.length
         ? ` (${deps.collectionSets.map((set: string) => `set:${set}`).join(' or ')})`
         : ''
-    const query = `id<=${identity.join('').toLowerCase() || 'c'} legal:commander t:land ${landSearchTerms[role.role]}${sets}`
+    const query = `id<=${identity.join('').toLowerCase() || 'c'} legal:${deps.deckFormat ?? 'commander'} t:land ${landSearchTerms[role.role]}${sets}`
     const key = JSON.stringify([
       query,
       deps.excludeGameChangers,
@@ -222,7 +223,7 @@ export async function fallbackRecommendations(deps: AppActionContext, identityCo
   ]
     .filter(Boolean)
     .join(' ')
-  const baseQuery = `id<=${identity} legal:commander ${bracketFilters}`
+  const baseQuery = `id<=${identity} legal:${deps.deckFormat ?? 'commander'} ${bracketFilters}`
   const [mainCards, manaCards] = await Promise.all([
     localAndLiveCandidates(
       deps,
@@ -263,6 +264,7 @@ export async function fetchRecommendationCollectionCards(
     fetchCollection,
   } = deps
   const cards = await fetchCollection(identityColours, selectedSets, {
+    deckFormat: deps.deckFormat,
     excludeGameChangers,
     excludeTutors,
     excludeExtraTurns,
@@ -272,6 +274,7 @@ export async function fetchRecommendationCollectionCards(
   return cards.filter(
     (card: ScryfallCard) =>
       !excludedByOptions(card, {
+        deckFormat: deps.deckFormat,
         excludeGameChangers,
         excludeTutors,
         excludeExtraTurns,
@@ -360,6 +363,7 @@ function toLocalAndLiveCards(
     .filter(
       (card) =>
         !excludedByOptions(card, {
+          deckFormat: deps.deckFormat,
           excludeGameChangers: deps.excludeGameChangers,
           excludeTutors: deps.excludeTutors,
           excludeExtraTurns: deps.excludeExtraTurns,
@@ -390,9 +394,11 @@ async function localAndLiveCandidates(
   reason: string,
   bounded = false,
 ): Promise<Card[]> {
+  const search = () => deps.searchCards(liveQuery, undefined, 'edhrec', bounded ? 1 : undefined)
+  // The optional local index contains only Commander cards and no Brawl legality.
+  if (deps.deckFormat === 'brawl') return toLocalAndLiveCards(deps, [], await search(), reason)
   const pending: PendingLocalQuery[] | undefined = deps.pendingLocal
   const ready = pending && deps.localCardsIfReady ? deps.localCardsIfReady(query) : undefined
-  const search = () => deps.searchCards(liveQuery, undefined, 'edhrec', bounded ? 1 : undefined)
   if (pending && deps.localCardsIfReady && !ready)
     pending.push({ query, roleGap: reason === 'Fills a role gap' })
   const [local, live] = await Promise.allSettled([
@@ -424,7 +430,7 @@ export async function themeRecommendations(
   ]
     .filter(Boolean)
     .join(' ')
-  const query = `id<=${identity} legal:commander (${terms.join(' or ')}) ${bracketFilters}`
+  const query = `id<=${identity} legal:${deps.deckFormat ?? 'commander'} (${terms.join(' or ')}) ${bracketFilters}`
   return localAndLiveCandidates(
     deps,
     { colours: identityColours, themes },
@@ -474,7 +480,7 @@ export async function roleGapRecommendations(
     .filter(Boolean)
     .join(' ')
   const tags = roles.map((role) => roleSearchTags[role]).join(' or ')
-  const query = `id<=${identity} legal:commander -t:land (${tags}) ${bracketFilters}`
+  const query = `id<=${identity} legal:${deps.deckFormat ?? 'commander'} -t:land (${tags}) ${bracketFilters}`
   const cards = await localAndLiveCandidates(
     deps,
     { colours: identityColours, roles },
@@ -529,7 +535,7 @@ export async function mechanicRecommendations(
     .filter(Boolean)
     .join(' ')
   const terms = themes.map((theme) => `(${themeSearchTerms[theme]})`).join(' or ')
-  const query = `id<=${identity} legal:commander -t:land (${terms}) ${bracketFilters}`
+  const query = `id<=${identity} legal:${deps.deckFormat ?? 'commander'} -t:land (${terms}) ${bracketFilters}`
   // Live only: preserve the bounded commander-mechanic search.
   const cards = await localAndLiveCandidates(
     { ...deps, fetchLocalCards: undefined, localCardsIfReady: undefined },
@@ -580,6 +586,7 @@ export async function edhrecRecommendations(
   if (deps.candidateSnapshots)
     deps.candidateSnapshots.edhrec = { entries, cards: legalIdentityCards }
   return buildEdhrecRecommendations(entries, legalIdentityCards, {
+    deckFormat: deps.deckFormat,
     includeCreature,
     excludeGameChangers,
     excludeTutors,
@@ -595,7 +602,7 @@ export async function loadCommanderCards(deps: AppActionContext, chosen: string)
   const commanders = await Promise.all(
     commanderNames(chosen).map((name) => fetchCard(name) as Promise<CommanderCard>),
   )
-  const error = commanderConstructionError(commanders.map(toDeckCard))
+  const error = commanderConstructionError(commanders.map(toDeckCard), deps.deckFormat)
   if (error) throw new Error(error)
   const images = commanders.flatMap(
     (card) => card.image_uris?.normal ?? card.card_faces?.[0]?.image_uris?.normal ?? [],
@@ -637,6 +644,7 @@ export function resetRecommendationState(
   const identity = deps.getBuilderState()
   builderAction(deps, {
     type: 'beginRecommendations',
+    deckFormat: deps.deckFormat,
     commander,
     preserveDeck,
     progress,
@@ -738,7 +746,9 @@ async function coreRecommendations(
         : []),
     ]
     offeredCards = await edhrecRecommendations(deps, slug, identityColours, excludedNames)
-    offeredCards = offeredCards.filter((card) => !cardConstructionError(card, [], identityColours))
+    offeredCards = offeredCards.filter(
+      (card) => !cardConstructionError(card, [], identityColours, deps.deckFormat),
+    )
     if (offeredCards.length < 4) throw new Error('Too few EDHREC cards')
   } catch (error) {
     if (error instanceof ScryfallRateLimitError) throw error
@@ -873,7 +883,7 @@ export async function fetchDeckDoctorCandidates(deps: AppActionContext) {
   ])
   return candidates
     .filter((card) => !existingNames.has(card.name))
-    .filter((card) => !cardConstructionError(card, deps.deck, identityColours))
+    .filter((card) => !cardConstructionError(card, deps.deck, identityColours, deps.deckFormat))
 }
 
 export async function fetchDeckDoctorCommanders(deps: AppActionContext): Promise<Card[]> {
@@ -895,7 +905,7 @@ export async function fetchDeckDoctorCommanders(deps: AppActionContext): Promise
     .filter(Boolean)
     .join(' ')
   const results = await deps.searchCards(
-    `is:commander legal:commander (${terms.join(' or ')}) ${exclusions}`,
+    `${commanderScope(deps.deckFormat)} (${terms.join(' or ')}) ${exclusions}`,
     undefined,
     'edhrec',
   )
@@ -904,7 +914,10 @@ export async function fetchDeckDoctorCommanders(deps: AppActionContext): Promise
     .filter((card: ScryfallCard) => {
       if (
         seen.has(card.name) ||
+        (deps.deckFormat === 'brawl' &&
+          commanderConstructionError([toDeckCard(card)], deps.deckFormat)) ||
         excludedByOptions(card, {
+          deckFormat: deps.deckFormat,
           excludeGameChangers: deps.excludeGameChangers,
           excludeTutors: deps.excludeTutors,
           excludeExtraTurns: deps.excludeExtraTurns,
@@ -992,6 +1005,7 @@ export function rankInitialRecommendations(
   const result = recommend(
     {
       commander: chosen,
+      deckFormat: deps.deckFormat,
       theme: deps.theme,
       recommendationStyle: deps.recommendationStyle,
       powerTarget: deps.powerTarget,
@@ -1031,6 +1045,7 @@ export function rankInitialRecommendations(
     poolKey: recommendationPoolKey({
       ...deps,
       commander: chosen,
+      deckFormat: deps.deckFormat,
       activeSubThemes: preserveDeck ? deps.activeSubThemes : [],
       collectionSets: activeCollectionSets,
       collectionMode: activeCollectionMode,

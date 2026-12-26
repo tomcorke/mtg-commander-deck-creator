@@ -211,3 +211,29 @@ test('search, guidance, batch decisions, sideboard moves and swaps reject the sa
     )
   }
 })
+
+test('Arena Brawl uses its own legality and one front-face leader', () => {
+  const legalities = { commander: 'legal', brawl: 'legal' }
+  const walker = card('Walker', { type_line: 'Legendary Planeswalker', legalities })
+  assert.equal(commanderConstructionError([walker], 'brawl'), '')
+  assert.ok(commanderConstructionError([walker]))
+  assert.ok(commanderConstructionError([walker, walker], 'brawl'))
+  for (const type_line of ['Planeswalker', 'Legendary Artifact', 'Sorcery // Legendary Creature']) {
+    assert.ok(
+      commanderConstructionError([card('Not a leader', { type_line, legalities })], 'brawl'),
+    )
+  }
+  const signet = card('Arcane Signet', {
+    type_line: 'Artifact',
+    color_identity: [],
+    legalities,
+    games: ['paper'],
+  })
+  assert.equal(cardConstructionError(signet, [], [], 'brawl'), '')
+  assert.match(cardConstructionError(signet, [signet], [], 'brawl'), /copy limit/)
+  assert.match(
+    cardConstructionError({ ...signet, brawlLegality: 'banned' }, [], [], 'brawl'),
+    /banned/,
+  )
+  assert.ok(cardConstructionError({ ...signet, brawlLegality: undefined }, [], [], 'brawl'))
+})

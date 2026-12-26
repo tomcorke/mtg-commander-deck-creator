@@ -81,6 +81,7 @@ export function sharedDeckFromCards(
 /** The URL-fragment payload for a deck: versioned, deflated JSON in base64url. */
 export async function encodeSharedDeck(deck: ImportedDeck) {
   const payload: Payload = {
+    ...(deck.deckFormat === 'brawl' ? { f: 'brawl' } : {}),
     ...(deck.name ? { n: deck.name } : {}),
     c: deck.cards.map((card) => {
       const entry: Entry = [boardCodes[card.board], card.quantity, card.name]
@@ -154,8 +155,8 @@ function parseEntry(raw: unknown): ImportedCard {
 
 function parsePayload(value: unknown): ImportedDeck {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw invalid()
-  const { n: name, c: entries, ...rest } = value as Record<string, unknown>
-  if (Object.keys(rest).length) throw invalid()
+  const { n: name, c: entries, f, ...rest } = value as Record<string, unknown>
+  if ((f !== undefined && f !== 'brawl') || Object.keys(rest).length) throw invalid()
   if (name !== undefined && !safeText(name, shareLimits.deckNameLength)) throw invalid()
   if (!Array.isArray(entries) || !entries.length || entries.length > shareLimits.entries)
     throw invalid()
@@ -172,7 +173,11 @@ function parsePayload(value: unknown): ImportedDeck {
     count(['sideboard']) > shareLimits.sideboardCards
   )
     throw failure('tooLarge')
-  return { ...(name ? { name: name.trim() } : {}), cards }
+  return {
+    ...(f === 'brawl' ? { deckFormat: 'brawl' as const } : {}),
+    ...(name ? { name: name.trim() } : {}),
+    cards,
+  }
 }
 
 /** Decodes an untrusted share payload into an import list, or throws `SharedDeckError`. */
