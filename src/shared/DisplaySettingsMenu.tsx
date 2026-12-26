@@ -1,7 +1,8 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { useVisualPreferences } from './VisualPreferencesContext.tsx'
 
-export function DisplaySettingsMenu() {
+export function DisplaySettingsMenu({ children }: { children?: ReactNode }) {
+  const label = children ? 'Options' : 'Display'
   const preferences = useVisualPreferences()
   const [open, setOpen] = useState(false)
   const wrapper = useRef<HTMLDivElement>(null)
@@ -13,7 +14,7 @@ export function DisplaySettingsMenu() {
   }
   useEffect(() => {
     if (!open) return
-    wrapper.current?.querySelector<HTMLInputElement>('input')?.focus()
+    wrapper.current?.querySelector<HTMLElement>('input, select')?.focus()
     const outside = (event: PointerEvent) => {
       if (!wrapper.current?.contains(event.target as Node)) close()
     }
@@ -40,16 +41,22 @@ export function DisplaySettingsMenu() {
     >
       <button
         ref={trigger}
-        className="export"
+        className={children ? 'export start-options' : 'export'}
         type="button"
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen(!open)}
       >
-        Display
+        {label}
       </button>
       {open && (
-        <div id={id} className="display-settings-panel" role="group" aria-label="Display settings">
+        <div
+          id={id}
+          className="display-settings-panel"
+          role="group"
+          aria-label={children ? 'Options' : 'Display settings'}
+        >
+          {children}
           {controls.map(([label, checked, setValue]) => (
             <label key={label}>
               <input

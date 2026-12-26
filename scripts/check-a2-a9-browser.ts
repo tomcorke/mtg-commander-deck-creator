@@ -166,32 +166,32 @@ async function discoveryAndDisplay(page: Page, label: string) {
     await dfc.locator('.commander-discovery-art > .finished-card > img').getAttribute('src'),
     front,
   )
-  await page.getByRole('button', { name: 'Display', exact: true }).focus()
+  await page.getByRole('button', { name: 'Options', exact: true }).focus()
   const before = await page.locator('.start').boundingBox()
   await page.keyboard.press('Enter')
   assert.equal(
-    await page.getByRole('button', { name: 'Display', exact: true }).getAttribute('aria-expanded'),
+    await page.getByRole('button', { name: 'Options', exact: true }).getAttribute('aria-expanded'),
     'true',
   )
   assert.deepEqual(
     await page.locator('.start').boundingBox(),
     before,
-    'Display panel must not shift content',
+    'Options panel must not shift content',
   )
-  const panel = await page.getByRole('group', { name: 'Display settings' }).boundingBox()
+  const panel = await page.getByRole('group', { name: 'Options' }).boundingBox()
   assert.doesNotMatch(
-    await page.getByRole('group', { name: 'Display settings' }).innerText(),
+    await page.getByRole('group', { name: 'Options' }).innerText(),
     /API requests/,
-    'Display holds only display preferences',
+    'Options excludes request activity',
   )
   assert.ok(panel && panel.x >= 0 && panel.x + panel.width <= (page.viewportSize()?.width ?? 0))
   await page.keyboard.press('Escape')
-  assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'Display')
-  await press(page, page.getByRole('button', { name: 'Display', exact: true }))
+  assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'Options')
+  await press(page, page.getByRole('button', { name: 'Options', exact: true }))
   // The open panel can cover the Start heading, so click the empty page gutter instead.
   await page.mouse.click(2, (page.viewportSize()?.height ?? 2) - 2)
   assert.equal(
-    await page.getByRole('button', { name: 'Display', exact: true }).getAttribute('aria-expanded'),
+    await page.getByRole('button', { name: 'Options', exact: true }).getAttribute('aria-expanded'),
     'false',
   )
   await showAllStrategies(page)

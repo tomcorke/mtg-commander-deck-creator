@@ -28,10 +28,14 @@ await withBrowser('ARENA_BRAWL', 5298, async (browser, base) => {
     records,
   )
   await page.goto(base + '#start')
+  const options = button(page, 'Options')
   const format = page.getByLabel('Deck format')
+  assert.equal(await format.count(), 0)
+  await options.click()
   assert.equal(await format.inputValue(), 'commander')
   await button(page, 'Choose ' + commander.name).waitFor()
   await format.selectOption('brawl')
+  await page.keyboard.press('Escape')
   const choose = button(page, 'Choose ' + walker.name)
   await choose.waitFor()
   assert.equal(await button(page, 'Choose Banned Legend').count(), 0)
@@ -40,12 +44,20 @@ await withBrowser('ARENA_BRAWL', 5298, async (browser, base) => {
     await page.setViewportSize({ width, height: 900 })
     for (const darkMode of [false, true]) {
       await setDisplayPreferences(page, { 'Dark mode': darkMode })
-      await format.scrollIntoViewIfNeeded()
+      await options.scrollIntoViewIfNeeded()
+      const title = page.locator('#start-title')
+      const before = await title.boundingBox()
+      await options.click()
+      assert.equal(await format.inputValue(), 'brawl')
+      assert.deepEqual(await title.boundingBox(), before)
+      const panel = await page.getByRole('group', { name: 'Options', exact: true }).boundingBox()
+      assert.ok(panel && panel.x >= 0 && panel.x + panel.width <= width)
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
       if (process.env.BRAWL_SCREENSHOTS)
         await page.screenshot({
           path: process.env.BRAWL_SCREENSHOTS + '/' + width + '-' + darkMode + '.png',
         })
+      await page.keyboard.press('Escape')
     }
   }
   await choose.click()

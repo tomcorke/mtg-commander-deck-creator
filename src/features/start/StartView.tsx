@@ -744,7 +744,20 @@ export function StartView(props: StartViewProps) {
           Commander Deck Creator <small>v{__APP_VERSION__}</small>
         </span>
         <div className="header-actions">
-          <DisplaySettingsMenu />
+          <DisplaySettingsMenu>
+            <label>
+              Deck format{' '}
+              <select
+                value={props.newDeckFormat}
+                onChange={(event) =>
+                  props.setNewDeckFormat(event.target.value === 'brawl' ? 'brawl' : 'commander')
+                }
+              >
+                <option value="commander">Commander</option>
+                <option value="brawl">Arena Brawl</option>
+              </select>
+            </label>
+          </DisplaySettingsMenu>
           <button className="export" type="button" onClick={() => props.openModal('import')}>
             Import deck
           </button>
@@ -844,19 +857,9 @@ export function StartView(props: StartViewProps) {
             }}
           />
         )}
-        <label className="commander-sort">
-          <span className="eyebrow">Build from scratch</span>{' '}
-          <select
-            aria-label="Deck format"
-            value={props.newDeckFormat}
-            onChange={(event) =>
-              props.setNewDeckFormat(event.target.value === 'brawl' ? 'brawl' : 'commander')
-            }
-          >
-            <option value="commander">Commander</option>
-            <option value="brawl">Arena Brawl</option>
-          </select>
-        </label>
+        <p className="eyebrow">
+          {props.newDeckFormat === 'brawl' ? 'Arena Brawl' : 'Build from scratch'}
+        </p>
         <h1 id="start-title" tabIndex={-1}>
           What do you want to play?
         </h1>
